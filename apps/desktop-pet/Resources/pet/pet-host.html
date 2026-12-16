@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云宝桌宠</title>
+<style>
+  /* Swift measures the visible SVG for clicks and file drops. The WebView
+     itself must never intercept the native drop target, even on the artwork. */
+  html, body {
+    width: 100%; height: 100%; margin: 0; overflow: hidden;
+    background: transparent; pointer-events: none; -webkit-user-select: none;
+  }
+  #pet { position: fixed; top: 6px; left: 0; width: max-content; will-change: transform }
+  #pet svg { display: block; max-width: calc(100vw - 20px); max-height: calc(100vh - 16px) }
+  #pet .flip { transform-origin: center bottom }
+  #pet[data-scene="idle"][data-facing="left"] .flip { transform: scaleX(-1) }
+  #pet .arrival { transform-origin: center bottom; animation: appear .18s cubic-bezier(.2,.8,.25,1) both }
+  @keyframes appear { from { transform: translateY(3px) scale(.97); opacity: .8 } }
+  #bub {
+    position: fixed; left: 0; z-index: 1; width: max-content; max-width: min(260px,calc(100vw - 24px));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
+    background: #fff; color: #25272d; border: 1px solid #25272d19; border-radius: 12px;
+    font: 500 13px/1.45 -apple-system, "PingFang SC", sans-serif;
+    padding: 6px 11px; box-shadow: 0 4px 16px #23262e16; opacity: 0;
+    transition: opacity .16s ease-out;
+  }
+  #bub.on { opacity: 1 }
+  @media (prefers-color-scheme: dark) {
+    #bub { background: #26272a; color: #f7f7f8; border-color: #ffffff24 }
+  }
+  html.still #pet *, html.still #bub { animation: none !important; transition: none !important }
+  @media (prefers-reduced-motion: reduce) {
+    #pet *, #bub { animation: none !important; transition: none !important }
+  }
+</style>
+</head>
+<body>
+<div id="bub" role="status"></div>
+<div id="pet"><div class="flip"></div></div>
+<script src="js/yunbao-pet-data.js"></script>
+<script src="js/pixelbao.js"></script>
+<script src="js/yunbao.js"></script>
+</body>
+</html>

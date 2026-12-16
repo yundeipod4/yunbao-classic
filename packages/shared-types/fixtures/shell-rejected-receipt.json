@@ -1,0 +1,12 @@
+{
+  "id": "shell-rejected",
+  "kind": "execute",
+  "tool": "run_terminal_cmd",
+  "status": "failed",
+  "title": "Run shell",
+  "detail": "invalid_tool_arguments: required command",
+  "name": "clutch-tools__run_terminal_cmd",
+  "arguments": {},
+  "step_index": 0,
+  "result": { "status": "complete", "characters": 40, "retainedCharacters": 40 }
+}

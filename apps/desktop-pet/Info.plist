@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>CFBundleDisplayName</key>
+	<string>云宝</string>
+	<key>CFBundleExecutable</key>
+	<string>CtyunPet</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.ctyun.pet</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>en</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>云宝</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.4.6</string>
+	<key>CFBundleVersion</key>
+	<string>31</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>云宝 需要控制 Finder 读取桌面图标的名称和位置，让桌宠云宝能在桌面上巡视并对你的文件做出反应</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Basion Wang</string>
+	<key>NSInputMonitoringUsageDescription</key>
+	<string>云宝 仅统计键盘按键次数（不读取按键内容），用来理解你的工作活动节奏，让 AI 能感知你在做什么</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>云宝桌宠使用麦克风录制语音并转为文字。</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>云宝 需要使用语音识别把你的语音转成文字后发送给 AI</string>
+</dict>
+</plist>

@@ -1,0 +1,53 @@
+{
+  "name": "@yunbao/workstation-desktop",
+  "private": true,
+  "version": "0.2.8",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist",
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "tauri": "bash ../../scripts/tauri-command.sh",
+    "tauri:dev": "node ../../scripts/run-tauri-dev.mjs",
+    "tauri:dev:sh": "bash ../../scripts/tauri-dev.sh",
+    "tauri:e2e": "bash ../../scripts/tauri-e2e.sh"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.10.4",
+    "@codemirror/lang-markdown": "^6.5.1",
+    "@codemirror/language": "^6.12.4",
+    "@codemirror/search": "^6.5.11",
+    "@codemirror/state": "^6.7.1",
+    "@codemirror/view": "^6.43.6",
+    "@google/genai": "^2.10.0",
+    "@lezer/highlight": "^1.2.3",
+    "@tailwindcss/vite": "^4.3.2",
+    "@tauri-apps/api": "2",
+    "@tauri-apps/plugin-dialog": "^2.7.1",
+    "@vitejs/plugin-react": "^5.2.0",
+    "@xyflow/react": "^12.11.1",
+    "@yunbao/workstation-shared-types": "workspace:*",
+    "dotenv": "^17.2.3",
+    "katex": "0.17.0",
+    "mermaid": "11.15.0",
+    "motion": "^12.42.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "shiki": "^4.3.0",
+    "yaml": "2.8.3"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.5.2",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~5.8.2",
+    "vite": "^6.2.3",
+    "vitest": "^3.0.9"
+  }
+}

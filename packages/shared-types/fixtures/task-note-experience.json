@@ -1,0 +1,23 @@
+{
+  "content": {
+    "kind": "checklist",
+    "title": "纠偏后分别核对回归与安装体验",
+    "scenario": "用户要求保留原目标，自动回归已有结果，但安装体验仍缺验证。",
+    "when_to_use": "准备关闭纠偏问题或交付修复时。",
+    "body": "1. 保留原目标、约束和未解决的安装要求。\n2. 对照纠偏后的实际行动，不以答应修复代替执行。\n3. 复用同范围已通过的自动回归。\n4. 单独补安装体验验证；缺少结果时继续标待核对。",
+    "applicable_when": ["存在原目标和纠偏来源", "能分别核对自动回归与安装结果"],
+    "not_applicable_when": ["验收范围已经由用户明确变更"],
+    "failed_paths": ["把自动回归通过当作安装体验通过"],
+    "result": null,
+    "unknowns": ["安装体验仍未验证；这份清单尚未再次应用。"],
+    "recommendation": {
+      "carrier": "document",
+      "reason": "此处需要人核对不同验证范围，先用检查清单，不急于安装钩子。",
+      "location": null,
+      "trigger": "准备关闭纠偏问题时",
+      "requirements": ["保留纠偏来源和原验收范围"],
+      "verification": ["下一次使用时确认安装缺口没有被自动回归结果核销"]
+    }
+  },
+  "sources": [{"key": {"kind": "message", "run_id": "agreement-task", "message_id": "correct"}, "excerpt": "保留原目标，自动回归通过不代表安装体验通过。"}]
+}

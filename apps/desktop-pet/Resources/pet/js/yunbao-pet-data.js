@@ -1,0 +1,1 @@
+window.YB_PET={"w": 200, "h": 172, "cx": 100, "headTop": 0, "eyeCx": 100, "eyeCy": 93, "eyeL": [70, 93], "eyeR": [131, 93], "nose": [100, 114], "chin": 139, "handL": [52, 155], "handR": [149, 155], "footBottom": 172, "shadowCy": 178};

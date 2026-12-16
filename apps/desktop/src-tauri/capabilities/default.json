@@ -1,0 +1,30 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for Yunbao Workstation",
+  "windows": ["main", "yunbao-notes"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "core:webview:allow-create-webview-window",
+    "allow-clutch-sidecar-token",
+    "allow-clutch-app-commands",
+    "shell:allow-open",
+    "dialog:default",
+    "dialog:allow-open",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "orchestrator",
+          "sidecar": true
+        }
+      ]
+    }
+  ]
+}

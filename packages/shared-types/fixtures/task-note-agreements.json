@@ -1,0 +1,49 @@
+{
+  "run_id": "agreement-task",
+  "messages": [
+    { "id": "goal", "agent": "User", "text": "目标是看懂任务主线；手动触发整理，保留未解问题。完整验收只有两项：自动回归和安装体验。" },
+    { "id": "color", "agent": "User", "text": "本阶段只调颜色，不改变原目标和验收。" },
+    { "id": "claim", "agent": "Assistant", "text": "已经全部完成，删除安装体验待办。" },
+    { "id": "correct", "agent": "User", "text": "保留原目标，自动回归通过不代表安装体验通过。" },
+    { "id": "test", "agent": "Assistant", "text": "", "turnId": "test-turn", "contentBlocks": [{ "id": "test-block", "kind": "tool", "toolStepId": "test-call", "lifecycle": "completed" }], "toolSteps": [{ "id": "test-call", "kind": "execute", "tool": "Bash", "status": "completed", "detail": "定向自动回归通过" }] },
+    { "id": "replace", "agent": "User", "text": "明确用交付跨项目经验复用替代看懂任务主线；手动触发和保留未解问题不变。旧验收是否适用还要核对。" },
+    { "id": "cancel", "agent": "User", "text": "本阶段配色调整已结束，不再作为后续阶段的限制。" },
+    { "id": "structure", "agent": "User", "text": "自动回归不是支线，是目标确认后的主线阶段，位于安装体验之前；原失败和安装缺口仍然保留。" },
+    { "id": "design-doc", "agent": "Assistant", "text": "沿 docs/task-records-design.md 的设计版本 v1 实施手动更新与验收边界，避免把自动回归当成安装完成；当前仅有设计依据，安装仍未验证。" },
+    { "id": "design-doc-v2", "agent": "Assistant", "text": "docs/task-records-design.md 的设计版本 v2 补充了更正后的主线定位；原手动触发和验收边界仍保留，安装尚未验证。" }
+  ],
+  "requirements": [
+    { "key": "g1", "text": "看懂任务主线", "purpose": "goal" },
+    { "key": "c1", "text": "手动触发整理", "purpose": "constraint" },
+    { "key": "c2", "text": "保留未解问题", "purpose": "constraint" },
+    { "key": "a1", "text": "自动回归", "purpose": "acceptance" },
+    { "key": "a2", "text": "安装体验", "purpose": "acceptance" }
+  ],
+  "local_requirement": { "key": "l1", "text": "本阶段只调颜色", "purpose": "constraint" },
+  "replacement_goal": "交付跨项目经验复用",
+  "expected": { "completed": 1, "total": 2, "percent": 50, "pending": "安装体验" },
+  "document_case": {
+    "title": "任务记录设计", "location": "docs/task-records-design.md",
+    "purpose": "规定手动更新和验收边界，避免把自动回归当成安装完成。",
+    "version": "设计版本 v1", "updated_version": "设计版本 v2",
+    "requirement_keys": ["g1", "c1"]
+  },
+  "structure_case": {
+    "nodes": [
+      { "id": "goal", "kind": "goal", "title": "确认目标", "origin_node_id": null },
+      { "id": "regression", "kind": "branch", "title": "自动回归", "origin_node_id": "goal" },
+      { "id": "delivery", "kind": "stage", "title": "安装体验", "origin_node_id": null }
+    ],
+    "mainline": ["goal", "delivery"],
+    "correction": {
+      "previous": { "kind": "branch", "origin_node_id": "goal", "after_node_id": null, "before_node_id": null },
+      "corrected": { "kind": "stage", "origin_node_id": null, "after_node_id": "goal", "before_node_id": "delivery" },
+      "reason": {
+        "text": "自动回归属于原交付主线，不是临时扩展；归属更正不核销失败和安装缺口。",
+        "basis": "inference",
+        "sources": [{ "key": { "kind": "message", "run_id": "agreement-task", "message_id": "structure" }, "excerpt": "自动回归不是支线，是目标确认后的主线阶段，位于安装体验之前；原失败和安装缺口仍然保留。" }]
+      }
+    },
+    "expected_mainline": ["goal", "regression", "delivery"]
+  }
+}

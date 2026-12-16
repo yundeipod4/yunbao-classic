@@ -1,0 +1,1254 @@
+{
+  "version": 1,
+  "policy": "All active presentation regressions and the generated ABI read the official 2.4.0 dist-web. Domain source_version identifies the active comparison target, not a claim of complete adoption. The component_reference_updates list retains the historical 2.1.1 adoption record; current slice and installed evidence is in DEVELOPMENT_STATUS.md. Historical fixtures are evidence of their original version, not active assertions. Keep Yunbao Runtime, Product/Data and overall layout authoritative; use one existing owner and executable behavior tests. A reference update alone is not whole-product parity.",
+  "component_reference_updates": {
+    "version": "2.1.1",
+    "source_commit": "f67e6398fb3210ad8ace970e2dfd5bcc984ed61f",
+    "evidence_kind": "compiled-dist",
+    "entry_script": "assets/index-CiJ6FDOC.js",
+    "entry_stylesheet": "assets/index-zbwnJKhO.css",
+    "adopted": [
+      {"component": "Working CSS presentation", "owner": "apps/desktop/src/components/chat/WorkingIndicator.tsx", "tests": "e2e/tests/desktop/g2-working-indicator.spec.ts", "scope": "Shape, animation and themes; run lifecycle remains Yunbao-owned."},
+      {"component": "SegmentedControl", "owner": "apps/desktop/src/components/ui/SegmentedControl.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Task-reading tabs and shared control; not the Kimi model capability catalog."},
+      {"component": "Menu, MenuItem, IconButton and CardButton", "owner": "apps/desktop/src/components/ui", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Shared primitive styles, glyphs and keycaps; existing Notes consumers keep their data and editing owners."},
+      {"component": "CSV FilePreview table", "owner": "apps/desktop/src/components/G2FilePreview.tsx", "tests": "e2e/tests/desktop/g2-file-preview-data.spec.ts", "scope": "CSV cell styles and themes; JSON remains existing plain-text formatting, not a new highlighting engine."},
+      {"component": "Button sm and toolbar hierarchy", "owner": "apps/desktop/src/components/WorkflowOrchestration.tsx", "tests": "e2e/tests/desktop/g2-workflow-stability.spec.ts", "scope": "Reviewed 2.1.1 sizing and variants; workflow graph and semantic colors remain Yunbao-specific."},
+      {"component": "Sidebar view, settings width, drag scope and status", "owner": "apps/desktop/src/sidebar.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Published glyph and styles; only shell transitions stop while dragging. Canonical run status and stable pinned IDs remain authoritative."},
+      {"component": "Session management filters", "owner": "apps/desktop/src/components/sidebar/SidebarSearchDialog.tsx", "tests": "apps/desktop/src/components/sidebar/SessionAdminContract.test.tsx", "scope": "Existing 40-row pagination and archive/restore API; all/open/done, project and time filters. No silent session execution-root rehome."},
+      {"component": "Right panel switch and confirmation focus", "owner": "apps/desktop/src/App.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Existing WorkspacePanel open state and Dialog; focus restoration, one submit and busy dismissal lock."},
+      {"component": "Dock pills, thinking hierarchy and HistoryWindow spacing", "owner": "apps/desktop/src/components/ChatFeed.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Existing projection and scroll owner; per-pill contraction, 20px icon slot, 28px detail inset and assistant/nonassistant 10px/16px history spacing."},
+      {"component": "Questions, Plan and activity summary", "owner": "apps/desktop/src/components/QuestionCardView.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Published hierarchy and controls; answered Questions keep Yunbao's accepted single Dock owner. Activity summary no longer adds the retired glyph."},
+      {"component": "Markdown prose, code scrollbars and table outline linkage", "owner": "apps/desktop/src/components/chatContentRender.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "14px/22px prose at narrow widths, published headings and spacing, code controls and overlay scrollbars, one expandable/resizable table DOM and original outline owner."},
+      {"component": "Modifier Enter queue shortcut", "owner": "apps/desktop/src/components/ChatInputBar.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Same send/steer actions; expanded plain Enter remains a newline, modifier Enter sends once or steers a running turn. Legacy modifier S remains compatible."},
+      {"component": "Rich Markdown and quoted blocks", "owner": "apps/desktop/src/components/chatContentRender.tsx", "tests": "e2e/tests/desktop/g2-component-reference.spec.ts", "scope": "Approved YAML, KaTeX and Mermaid dependencies; actual metadata, formulas, diagram export/zoom/in-page expansion and quoted block geometry. Quoted note/docs examples do not activate product actions; excessive nesting retains literal source."},
+      {"component": "Startup appearance and entrance", "owner": "apps/desktop/src/App.tsx", "tests": "e2e/tests/desktop/g2-app-startup.spec.ts", "scope": "One preference read before first paint; Yunbao mascot with one 260ms Kimi entrance, no sound or artificial readiness delay, reduced-motion respected."}
+    ],
+    "legacy_reference": "0.41.0 is historical adoption evidence only. The home button uses approved Yunbao artwork. Working uses CSS. Active component assertions now read 2.4.0; this list describes the original adoption.",
+    "yunbao_extensions": ["Provider connection declarations", "Task records", "Museum collections", "Workflow execution", "Native companion and focus mode"],
+    "unverified": "Full HistoryWindow virtualization is not adopted; existing scroll/selection ownership remains authoritative and long-history checks do not prove every production performance case. Installed identity, Native checks, real Provider execution and user acceptance remain separately recorded in DEVELOPMENT_STATUS.md. No Kimi Runtime adoption."
+  },
+  "sources": [
+    {
+      "id": "clutch-v1.3",
+      "kind": "git",
+      "repository": "https://github.com/fancy1108/Clutch.git",
+      "remote": "upstream",
+      "branch": "main",
+      "family": "clutch",
+      "adoption_status": "adopted",
+      "source_commit": "4a7729af2f7f986cd1dba383b2cfb1d2c769d8e5",
+      "reviewed_commit": "149f8d5ec6ea85e67f5a8f7df991d16b2263f0b1",
+      "compare_ref": "upstream/main"
+    },
+    {
+      "id": "clutch-v1.4-candidate",
+      "kind": "git",
+      "repository": "https://github.com/fancy1108/Clutch.git",
+      "remote": "upstream",
+      "branch": "main",
+      "family": "clutch",
+      "adoption_status": "review-only",
+      "candidate_tag": "v1.4.1",
+      "candidate_commit": "ee9b8d4258ce3125ac09a674f0fa172505e999da",
+      "reviewed_commit": "e21bf996567199f18080043a164f8ba47bd1b37b",
+      "compare_ref": "upstream/main",
+      "mechanism_candidates": [
+        {
+          "path": "apps/desktop/src/components/FilesChangedChips.tsx",
+          "status": "adapted",
+          "source_commit": "d4d23af46e871a663886743535956d5c331313db",
+          "source_branch": "dev",
+          "scope": "Changed-file disclosure only: first 8 message rows and bounded expanded list in Yunbao FilesChangedChips. Preserve Kimi presentation, file commands and run identity; no Clutch ChatFeed or CSS import.",
+          "tests": ["apps/desktop/src/components/FilesChangedChips.test.tsx", "e2e/tests/desktop/g2-component-reference.spec.ts"]
+        },
+        {
+          "path": "services/orchestrator/src/builtin_tools.py",
+          "status": "adapted",
+          "source_commit": "d4d23af46e871a663886743535956d5c331313db",
+          "source_branch": "dev",
+          "scope": "Bounded scoped-search guidance in the existing run_terminal_cmd description only; preserve tool execution and permission policy.",
+          "tests": ["services/orchestrator/tests/test_builtin_tools_core.py"]
+        },
+        {
+          "path": "services/orchestrator/src/compaction.py",
+          "status": "adapted",
+          "source_commit": "95708322a51d91b0940e313df09f05f3fccc0fe7",
+          "source_branch": "dev",
+          "scope": "Current-context trigger only; reuse Yunbao canonical history and CJK estimator, cap at 80% of known model window. Preserve cumulative usage; abort on archive failure. No transcript or UI replacement.",
+          "tests": ["services/orchestrator/tests/test_compaction.py"]
+        },
+        {
+          "path": "services/orchestrator/src/context_layers.py",
+          "status": "adapted",
+          "owner": "services/orchestrator/src/tool_result.py",
+          "scope": "Bound only the model request view at all four request exits; preserve original tool evidence and call pairing. Do not copy upstream prefix deduplication, transcript mutation or a second archive.",
+          "tests": ["services/orchestrator/tests/test_mcp_request_context.py"]
+        },
+        {
+          "path": "services/orchestrator/src/progress_loop.py",
+          "status": "adapted",
+          "owner": "services/orchestrator/src/run_control.py",
+          "scope": "Three unchanged successful built-in reads yield one observation, including human-checkpoint resume. Do not copy argument-only hard stops; writes, errors, polling and accepted steering keep existing behavior.",
+          "tests": ["services/orchestrator/tests/test_mcp_react_runtime_guards.py"]
+        },
+        {
+          "path": "services/orchestrator/src/shell_proc.py",
+          "status": "covered-by-existing-owner",
+          "owner": "services/orchestrator/src/foreground_shell.py",
+          "scope": "Legacy run_command now routes through the existing shell execution, cancellation, workspace and exit-status owner. No second process manager."
+        },
+        {
+          "path": "services/orchestrator/src/verify_harness.py",
+          "status": "semantic-extract-only",
+          "scope": "Keep actual same-run commands, exit codes and artifacts in the existing task records; a submitted model verification report is not execution evidence. Do not adopt guessed test commands or file existence as automatic acceptance."
+        },
+        {
+          "path": "services/orchestrator/src/chat_mcp_gates.py",
+          "status": "semantic-extract-only"
+        },
+        {
+          "path": "services/orchestrator/src/chat_messages.py",
+          "status": "semantic-extract-only"
+        },
+        {
+          "path": "services/orchestrator/src/workspace_memory.py",
+          "status": "reject-until-yunbao-data-mapping"
+        },
+        {
+          "path": "services/orchestrator/src/agent_eval.py",
+          "status": "review-only"
+        },
+        {
+          "path": "apps/desktop/src/services/sessionUsage.ts",
+          "status": "reject-as-runtime-dependency"
+        }
+      ]
+    },
+    {
+      "id": "kimi-web-2.4.0-reference",
+      "kind": "dist-manifest",
+      "repository": "https://github.com/MoonshotAI/kimi-code.git",
+      "runtime_version": "2.4.0",
+      "direct_dist_root": "~/Library/Caches/kimi-code/web/2.4.0/darwin-arm64/f26e4d91ef8d5d233f6c20b42a150f96924d4f5e/dist-web",
+      "manifest_path": "apps/desktop/src/uiContract/directDistPresentationAbi.generated.json",
+      "presentation_authority": "official-versioned-dist-web",
+      "manifest_role": "generated-evidence-only",
+      "source_tree_role": "readonly-implementation-evidence",
+      "conflict_rule": "direct-dist-web-wins"
+    },
+    {
+      "id": "kimi-transcript",
+      "kind": "external-pin",
+      "repository": "https://github.com/MoonshotAI/kimi-code.git",
+      "source_commit": "491ebd050f421de231fc4c91cdb51f7c100db649",
+      "reviewed_commit": "491ebd050f421de231fc4c91cdb51f7c100db649"
+    }
+  ],
+  "owner_slots": {
+    "backend_semantic_blocks": "services/orchestrator/src/chat_message_blocks.py",
+    "backend_wire_compatibility": "services/orchestrator/src/chat_ws_events.py",
+    "canonical_block_contract": "packages/shared-types/src/yunbaoRunSnapshot.ts",
+    "canonical_block_route": "apps/desktop/src/components/chat/canonicalBlockRoute.ts",
+    "runtime_port": "apps/desktop/src/services/yunbaoRuntimePort.ts",
+    "runtime_driver": "apps/desktop/src/services/clutchYunbaoRuntimePort.ts",
+    "runtime_composition": "apps/desktop/src/services/yunbaoRuntimeComposition.ts",
+    "runtime_product_context": "apps/desktop/src/services/yunbaoConversationContext.ts",
+    "runtime_adapter": "apps/desktop/src/services/yunbaoRuntimeAdapter.ts",
+    "runtime_decoder": "apps/desktop/src/services/clutchRuntimeDecoder.ts",
+    "runtime_commands": "apps/desktop/src/services/yunbaoRuntimeCommands.ts",
+    "tool_semantics": "apps/desktop/src/services/toolSemantics.ts",
+    "canonical_state": "apps/desktop/src/services/yunbaoRunSnapshotReducer.ts",
+    "chat_identity": "apps/desktop/src/services/chatIdentity.ts",
+    "timeline_projection": "apps/desktop/src/components/chatFeedProjection.ts",
+    "conversation_edit_projection": "apps/desktop/src/components/chatFeedProjection.ts",
+    "conversation_undo_command": "apps/desktop/src/services/yunbaoRuntimeCommands.ts",
+    "conversation_undo_runtime": "services/orchestrator/src/chat_turn_edit.py",
+    "dock": "apps/desktop/src/components/chat/ChatDock.tsx",
+    "scroll": "apps/desktop/src/components/ChatFeed.tsx",
+    "detail_track": "apps/desktop/src/components/RightPanel.tsx",
+    "detail_target": "apps/desktop/src/components/workspaceDetail.ts",
+    "command_activity_projection": "apps/desktop/src/components/chatFeedProjection.ts",
+    "command_activity_policy": "apps/desktop/src/services/commandActivityRuntime.ts",
+    "command_runtime_commands": "apps/desktop/src/services/clutchYunbaoRuntimePort.ts",
+    "command_output_target": "apps/desktop/src/services/chatOutputTarget.ts",
+    "socket": "apps/desktop/src/services/clutchState.ts",
+    "surface_manifest": "apps/desktop/src/uiContract/productSurfaceManifest.ts",
+    "tool_renderer_registry": "apps/desktop/src/components/toolRenderers/toolRegistry.ts"
+  },
+  "known_contract_gaps": [
+    "Canonical message presentation now follows backend semantic blocks -> Clutch wire compatibility -> clutchRuntimeDecoder -> YunbaoRunSnapshotReducer -> one App-owned projectChatFeedState -> fixed-G2 route/render owners. The executable all-kind handshake covers every backend semantic kind and preserves live/sealed narration and answer identity, order and kind. Raw ChatMessage arrays remain restoration-only compatibility evidence and are forbidden from presentation projection; deleting that historical restore field remains a future data-migration gate, not a second UI path.",
+    "The signed installed app still needs the 438/640/980/1440 visual User Gate for every product-surface manifest domain.",
+    "YunbaoHomePeek owns the visible home control with YunbaoBrandMark, separate from WorkingIndicator and the native companion. Do not bundle the unused upstream animation or runtime. Browser component parity is not installed interaction acceptance; current Source/Test/Build/Install/Runtime/Data/User evidence and remaining surfaces are maintained only in docs/DEVELOPMENT_STATUS.md.",
+    "Main-message and command-runtime events now share YunbaoRuntimePort, the sole composition root, capability guards and one App-owned projectChatFeedState projection. There is no user-visible terminal mode: Shell/PTY transport state is adapted by commandActivityRuntime and chatOutputTarget into G2 Tool/Activity/Dock/RightPanel surfaces. The injectable Clutch driver, reference driver, shared conformance and neutral product-message context bridge pass Source/Test. Replacing the default Runtime must repeat protected Data/WebView, rollback-boundary, Build/Install and Runtime gates, and the installed UI User Gate remains open.",
+    "Lineage/handoff, annotations and side chat now share WorkspaceDetailTarget, RightPanel and PanelHeader; Header and Timeline emit intent/controller data only, pending detail controllers fail closed, and the reachable overlay/detail owner gate passes. Installed 438/640/980/1440 User Gate evidence remains required before this source migration is accepted.",
+    "Notes chrome now separates native close, embedded back, list-boundary collapse, document actions and companion PanelHeader, and its reachable-owner contract passes; installed 438/640/980/1440 User Gate evidence remains required.",
+    "Multi-message selection now uses a content-scoped low-amplitude coral pseudo-edge/glow breath and max-content toolbar, with a static selected edge under reduced motion; its global owner gate passes and installed User Gate evidence remains required.",
+    "Cross-envelope thinking/tool activity keeps a stable canonical owner while new facts extend existing cards. Running ActivityRun remains user-collapsible; force-open is reserved for explicit noninteractive detail surfaces, not inferred from running status. Current lifecycle and installed verification gaps are maintained in docs/DEVELOPMENT_STATUS.md.",
+    "Automated source, contract, build, install, runtime and data evidence must not close the user acceptance gate or justify an approximate UI implementation."
+  ],
+  "required_non_ui_capabilities": [
+    "sole-owner-runner-structured-callbacks",
+    "server-owned-queue",
+    "plan-approval-tool-skip",
+    "closed-socket-protection",
+    "maximum-step-final-summary",
+    "shell-files-patch-background",
+    "web-budget-live-facts",
+    "agent-manager-runtime-parity"
+  ],
+  "ui_exclusions": [
+    {
+      "source": "clutch-v1.3",
+      "source_family": "clutch",
+      "policy": "proposal-only-never-auto-adopt",
+      "paths": [
+        "apps/desktop/src/components/**",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/index.css",
+        "apps/desktop/src/styles/**"
+      ],
+      "reason": "Clutch UI no longer defines Yunbao presentation. Functional changes enter through Runtime contracts and Yunbao-owned components."
+    }
+  ],
+  "local_ui_contract": {
+    "manifest": "apps/desktop/src/uiContract/productSurfaceManifest.ts",
+    "active_graph_guard": "scripts/check-active-ui-owners.py",
+    "design_guard": "scripts/check-ui-design-baseline.sh",
+    "runtime_port": "apps/desktop/src/services/yunbaoRuntimePort.ts",
+    "runtime_driver": "apps/desktop/src/services/clutchYunbaoRuntimePort.ts",
+    "runtime_composition": "apps/desktop/src/services/yunbaoRuntimeComposition.ts",
+    "runtime_product_context": "apps/desktop/src/services/yunbaoConversationContext.ts",
+    "runtime_adapter": "apps/desktop/src/services/yunbaoRuntimeAdapter.ts",
+    "runtime_commands": "apps/desktop/src/services/yunbaoRuntimeCommands.ts",
+    "forbidden_upstream_imports": [
+      "@clutch/**",
+      "clutch/**",
+      "**/Clutch/**",
+      "@moonshot-ai/kimi-web/**",
+      "**/apps/kimi-web/**",
+      "**/dist-web/**"
+    ]
+  },
+  "product_data_domains": [
+    {
+      "id": "session-lineage-handoff",
+      "data_roots": [
+        "storage:sessions/history.json",
+        "storage:sessions/states/{run_id}.json",
+        "workspace:.clutch/handoffs/*.md"
+      ],
+      "stable_ids": [
+        "workspace_id",
+        "run_id",
+        "chain_id",
+        "branch_of",
+        "handoff_from",
+        "segment"
+      ],
+      "lifecycle": "Session history and state are restored by run_id; forks copy canonical history into a fresh run_id; handoff keeps lineage plus a dual record/file carrier.",
+      "delete_restore_rule": "Deleting a task removes its selected history/state and owned handoff carrier files; descendants and recovery copies follow the explicit session-tree deletion contract, never a UI-only cascade.",
+      "data_owners": [
+        "services/orchestrator/src/session_paths.py",
+        "services/orchestrator/src/run_history.py",
+        "services/orchestrator/src/run_state_store.py",
+        "services/orchestrator/src/session_tree.py",
+        "services/orchestrator/src/session_fork.py",
+        "services/orchestrator/src/handoff_core.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/routes/session_fork.py",
+        "apps/desktop/src/services/runApi.ts"
+      ],
+      "runtime_bridges": [
+        "apps/desktop/src/services/yunbaoConversationContext.ts",
+        "apps/desktop/src/services/yunbaoRuntimePort.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/HandoffCard.tsx",
+        "apps/desktop/src/components/HandoffDetailPanel.tsx",
+        "apps/desktop/src/sidebar.tsx"
+      ],
+      "presentation_adapters": [
+        "apps/desktop/src/services/handoffPresentation.ts"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/Sidebar.vue",
+        "src/components/WorkspaceGroup.vue",
+        "src/components/SessionRow.vue",
+        "src/components/chat/SubagentGrid.vue",
+        "src/composables/useDetailPanel.ts"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_handoff_chain.py",
+        "services/orchestrator/tests/test_session_tree.py",
+        "apps/desktop/src/services/handoffPresentation.test.ts",
+        "apps/desktop/src/components/HandoffCard.test.ts",
+        "apps/desktop/src/components/G2HandoffTreeContract.test.ts"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "G2 SessionRow/SubagentGrid/detail-panel interaction now owns visible lineage anatomy and handoffPresentation is the sole serialized Product/Data translation boundary; installed branch visibility, right-panel interaction and four-width evidence remain open."
+      ]
+    },
+    {
+      "id": "notes",
+      "data_roots": [
+        "storage:notes/*.md",
+        "storage:notes/.note-order-v1.json",
+        "storage:notes/.versions/{note}/{epoch-ms}.md"
+      ],
+      "stable_ids": [
+        "note_relative_path",
+        "note_version_id",
+        "note_companion_run_id"
+      ],
+      "lifecycle": "Global product notes retain explicit ordering, version snapshots and an optional private companion run; note context is injected only for its owning companion.",
+      "delete_restore_rule": "Rename and move carry versions and note annotations; delete removes the note, versions, companion context and owned annotations; version restore creates auditable history.",
+      "data_owners": [
+        "services/orchestrator/src/workspace.py",
+        "services/orchestrator/src/yunbao_notes_context.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/routes/notes.py",
+        "apps/desktop/src/services/notesApi.ts",
+        "apps/desktop/src/services/notePersistence.ts"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/yunbao_notes_context.py",
+        "apps/desktop/src/services/yunbaoConversationContext.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/NotesMode.tsx",
+        "apps/desktop/src/components/NotesEditor.tsx",
+        "apps/desktop/src/components/CollapsedNoteRail.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/ui/PanelHeader.vue",
+        "src/components/ui/TopBar.vue",
+        "src/components/ui/SegmentedControl.vue",
+        "src/components/chat/ChatPane.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_workspace_notes.py",
+        "apps/desktop/src/components/NotesChromeOwnership.test.tsx",
+        "apps/desktop/src/components/CollapsedNoteRail.test.ts",
+        "apps/desktop/src/services/notePersistence.test.ts"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "G2 has no notes product schema; the existing data model stays Yunbao-owned while every notes chrome, editor control and companion surface still needs installed four-width verification."
+      ]
+    },
+    {
+      "id": "annotations",
+      "data_roots": [
+        "storage:annotations/annotations.json"
+      ],
+      "stable_ids": [
+        "annotation_id",
+        "workspace_scope",
+        "run_id",
+        "message_id",
+        "note_relative_path"
+      ],
+      "lifecycle": "Versioned annotations are independently retained, resolved or expired by policy and are never injected into the main conversation implicitly.",
+      "delete_restore_rule": "Run deletion clears run comments; note move migrates note anchors; note deletion removes owned comments; corrupt storage is retained and never overwritten silently.",
+      "data_owners": [
+        "services/orchestrator/src/annotation_store.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/routes/collaboration.py",
+        "apps/desktop/src/services/annotationApi.ts",
+        "apps/desktop/src/services/annotationComposerState.ts"
+      ],
+      "runtime_bridges": [
+        "apps/desktop/src/services/yunbaoConversationContext.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/ComposerProductContext.tsx",
+        "apps/desktop/src/components/ComposerAnnotationsPopover.tsx",
+        "apps/desktop/src/components/chat/AnnotationsManagerPanel.tsx",
+        "apps/desktop/src/components/chat/AnnotationAffordances.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/ui/PanelHeader.vue",
+        "src/components/ui/Pill.vue",
+        "src/components/ui/Menu.vue",
+        "src/components/chat/ChatPane.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_annotations.py",
+        "apps/desktop/src/services/annotationApi.test.ts",
+        "apps/desktop/src/components/annotationPresentation.test.tsx"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "G2 has no annotation product equivalent; the Yunbao scope and retention model remain, while selection, coral focus, composer and right-panel presentation still require installed User Gate evidence."
+      ]
+    },
+    {
+      "id": "side-chat",
+      "data_roots": [
+        "ephemeral:per-parent-run/no-durable-root"
+      ],
+      "stable_ids": [
+        "parent_run_id",
+        "scratch_message_id",
+        "anchor_fingerprint"
+      ],
+      "lifecycle": "Side chat is read-only, scoped to one parent run and cleared on close; only an explicit user sync can move selected text into the main composer.",
+      "delete_restore_rule": "Closing or deleting the parent clears the ephemeral discussion; no side-chat reply is persisted as a main transcript block unless the user explicitly syncs it.",
+      "data_owners": [
+        "services/orchestrator/src/scratch_discussion.py",
+        "apps/desktop/src/components/chat/useScratchDiscussionController.ts"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/routes/collaboration.py",
+        "apps/desktop/src/services/scratchDiscussionApi.ts"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/routes/collaboration.py",
+        "apps/desktop/src/services/scratchDiscussionApi.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/ComposerProductContext.tsx",
+        "apps/desktop/src/components/ScratchDiscussionPanel.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/chat/SideChatPanel.vue",
+        "src/components/chat/ChatPane.vue",
+        "src/composables/client/useSideChat.ts"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_scratch_discussion.py",
+        "apps/desktop/src/services/scratchDiscussionApi.test.ts",
+        "apps/desktop/src/components/ScratchDiscussionPanel.test.tsx"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "The active frontend consumes a neutral NDJSON side-channel with stable request/turn/message identity, reasoning/text deltas and sealed/failed lifecycle; the legacy whole-reply endpoint is rolling-client compatibility only. The existing async provider worker is cancelled and awaited when the reader disconnects. Installed first-token, incremental Markdown, real-provider close/abort and explicit-sync interaction evidence remains open; cancelling the local request does not prove remote provider computation or billing stopped."
+      ]
+    },
+    {
+      "id": "museum",
+      "data_roots": [
+        "storage:artifacts/index.json",
+        "storage:artifacts/rooms.json",
+        "storage:images/*"
+      ],
+      "stable_ids": [
+        "artifact_path",
+        "room_id",
+        "media_path"
+      ],
+      "lifecycle": "Generated web artifacts and images enter the workstation-owned museum index; rooms classify artifacts without moving ownership to the embedded pet.",
+      "delete_restore_rule": "Artifact and room mutations update their indexes atomically; deletion is explicit and path-guarded to wsartifacts or wsimages, never the standalone pet store.",
+      "data_owners": [
+        "services/orchestrator/src/yunbao_artifacts.py",
+        "services/orchestrator/src/yunbao_data.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/main.py",
+        "apps/desktop/src/services/yunbaoApi.ts"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/yunbao_artifacts.py",
+        "apps/desktop/src/services/yunbaoApi.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/YunbaoFeaturePanel.tsx",
+        "apps/desktop/src/components/ArtifactRevisionPanel.tsx",
+        "apps/desktop/src/components/ArtifactRevisionTrigger.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/ui/Card.vue",
+        "src/components/ui/Menu.vue",
+        "src/components/dialogs/ConfirmDialog.vue",
+        "src/components/FilePreview.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_yunbao_data.py",
+        "apps/desktop/src/services/yunbaoMuseumContract.test.ts",
+        "apps/desktop/src/components/YunbaoFeaturePanelG2Contract.test.ts",
+        "apps/desktop/src/components/ArtifactRevisionPanel.test.ts",
+        "apps/desktop/src/components/ArtifactRevisionTrigger.test.ts"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "G2 has no museum schema; card, room, menu, dialog and preview presentation must be composed only from fixed G2 primitives and still lacks installed four-width acceptance."
+      ]
+    },
+    {
+      "id": "memory",
+      "data_roots": [
+        "storage:sessions/memory.sqlite",
+        "storage:cross_session_memory.json",
+        "storage:user-memory.md"
+      ],
+      "stable_ids": [
+        "run_id",
+        "workspace_id",
+        "memory_item_id"
+      ],
+      "lifecycle": "Conversation archive, cross-session facts, user profile and project projection remain distinct Yunbao stores and are injected through an explicit product-context boundary.",
+      "delete_restore_rule": "Session deletion removes orphan archive rows by run_id; user and cross-session memory require explicit mutation and are never replaced by an upstream workspace-memory store.",
+      "data_owners": [
+        "services/orchestrator/src/memory_db.py",
+        "services/orchestrator/src/cross_session_memory.py",
+        "services/orchestrator/src/user_memory.py",
+        "services/orchestrator/src/project_memory.py"
+      ],
+      "command_owners": [
+        "apps/desktop/src/services/memoryApi.ts",
+        "services/orchestrator/src/main.py"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/project_memory.py",
+        "apps/desktop/src/services/yunbaoConversationContext.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/ContinuationPicker.tsx",
+        "apps/desktop/src/components/SystemPreferencesModal.tsx",
+        "apps/desktop/src/components/YunbaoFeaturePanel.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/SessionRow.vue",
+        "src/components/settings/SettingsDialog.vue",
+        "src/components/ui/Dialog.vue",
+        "src/components/ui/Input.vue",
+        "src/components/ui/PanelHeader.vue",
+        "src/components/ui/Card.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_memory_db.py",
+        "services/orchestrator/tests/test_cross_session_memory_runtime.py",
+        "services/orchestrator/tests/test_user_memory.py",
+        "apps/desktop/src/components/ContinuationPickerG2Contract.test.tsx"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "No G2 memory data takeover is allowed; history continuation now composes the fixed G2 Dialog/Input/session-row interaction through memoryApi, while settings and archive/graph still require installed four-width visual and data-continuity evidence."
+      ]
+    },
+    {
+      "id": "workflow",
+      "data_roots": [
+        "storage:workflows/{workflow_id}.json",
+        "bundle:workflows/templates/*.json",
+        "storage:sessions/states/{run_id}.json#workflow"
+      ],
+      "stable_ids": [
+        "workflow_id",
+        "run_id",
+        "node_id",
+        "step_id"
+      ],
+      "lifecycle": "User workflows override immutable templates by workflow_id; execution emits ordered step patches into the owning run and supports explicit cancellation and handoff.",
+      "delete_restore_rule": "Only user workflow definitions are deletable; run state remains the restore source for active and completed execution evidence.",
+      "data_owners": [
+        "services/orchestrator/src/workflow_storage.py",
+        "services/orchestrator/src/workflow_validator.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/main.py",
+        "apps/desktop/src/services/workflowApi.ts"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/workflow_runtime.py",
+        "services/orchestrator/src/workflow_projection.py",
+        "apps/desktop/src/services/yunbaoRuntimePort.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/WorkflowOrchestration.tsx",
+        "apps/desktop/src/components/WorkflowJsonPanel.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/chat/TasksPane.vue",
+        "src/components/chat/SubagentGrid.vue",
+        "src/components/chat/ToolGroup.vue",
+        "src/components/chat/ChatDock.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_workflow_storage.py",
+        "services/orchestrator/tests/test_workflow_projection.py",
+        "apps/desktop/src/components/WorkflowOrchestrationG2Contract.test.ts",
+        "apps/desktop/src/components/WorkflowG2ChromeContract.test.ts"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "G2 work, subagent, tool-group, detail and Dock interactions are adapted onto the Yunbao workflow canvas; Yunbao keeps workflow schema, execution and restore ownership, while node/card/control styling and canonical step projection still need full installed interaction evidence."
+      ]
+    },
+    {
+      "id": "todo-plan-goal",
+      "data_roots": [
+        "storage:sessions/states/{run_id}.json#todo_list",
+        "storage:sessions/states/{run_id}.json#goal",
+        "storage:sessions/states/{run_id}.json#plan_card"
+      ],
+      "stable_ids": [
+        "run_id",
+        "turn_id",
+        "block_id",
+        "tool_call_id",
+        "todo_id"
+      ],
+      "lifecycle": "Active Todo, Goal and Plan live in one run snapshot; resolved state seals once as canonical receipt/evidence and never becomes a second card owner.",
+      "delete_restore_rule": "Run-state persistence and canonical block identity restore active and sealed state idempotently; deleting the run deletes these scoped records with it.",
+      "data_owners": [
+        "services/orchestrator/src/run_state_store.py",
+        "services/orchestrator/src/chat_message_blocks.py",
+        "packages/shared-types/src/yunbaoRunSnapshot.ts"
+      ],
+      "command_owners": [
+        "apps/desktop/src/services/yunbaoRuntimeCommands.ts"
+      ],
+      "runtime_bridges": [
+        "apps/desktop/src/services/yunbaoRuntimeAdapter.ts",
+        "apps/desktop/src/services/yunbaoRunSnapshotReducer.ts",
+        "apps/desktop/src/components/chatFeedProjection.ts"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/PlanCardView.tsx",
+        "apps/desktop/src/components/chat/GoalPanel.tsx",
+        "apps/desktop/src/components/chat/PlanPanel.tsx",
+        "apps/desktop/src/components/chat/TodoCard.tsx",
+        "apps/desktop/src/components/chat/ChatDock.tsx",
+        "apps/desktop/src/components/toolRenderers/GoalTool.tsx",
+        "apps/desktop/src/components/toolRenderers/PlanTool.tsx",
+        "apps/desktop/src/components/toolRenderers/TodoTool.tsx"
+      ],
+      "g2_presentation_adoption": "exact-adopt",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/chat/TodoCard.vue",
+        "src/components/chat/GoalStrip.vue",
+        "src/components/chat/ApprovalCard.vue",
+        "src/components/chat/ChatDock.vue",
+        "src/composables/latestTodos.ts"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/services/semanticBlockHandshakeContract.test.ts",
+        "apps/desktop/src/components/structuredAgentCards.test.tsx",
+        "apps/desktop/src/components/chat/ChatDock.test.tsx",
+        "apps/desktop/src/components/chat/workPanels.test.tsx",
+        "apps/desktop/src/components/toolRenderers/ToolStepRenderer.test.tsx"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "Source projection is unified, but real running, reconnect, resolve and restore events plus fixed-G2 card geometry remain open at the installed User Gate."
+      ]
+    },
+    {
+      "id": "preferences",
+      "data_roots": [
+        "storage:preferences/preferences.json",
+        "user-config:~/.ctyun/config",
+        "legacy-webview:localStorage.ctyun_*"
+      ],
+      "stable_ids": [
+        "active_theme_id",
+        "active_language",
+        "permission_mode",
+        "font_size",
+        "cross_session_memory_enabled",
+        "ctyun_scenario",
+        "ctyun_credentials"
+      ],
+      "lifecycle": "One version-compatible preference document owns appearance, language, permissions, font scale, identity and memory enablement across launches. Tianyi Cloud scenario and credentials cross one compatibility service: the backend user config is authoritative while legacy WebView keys remain readable until an explicit data migration gate.",
+      "delete_restore_rule": "Invalid legacy values normalize to fixed G2-compatible defaults; an upstream settings store cannot replace the Yunbao preference document without an explicit migration and rollback gate.",
+      "data_owners": [
+        "services/orchestrator/src/preferences_storage.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/routes/preferences.py",
+        "services/orchestrator/src/main.py",
+        "apps/desktop/src/services/themeApi.ts",
+        "apps/desktop/src/services/permissionApi.ts",
+        "apps/desktop/src/services/fontSizePreference.ts",
+        "apps/desktop/src/services/ctyunWorkspacePreferences.ts",
+        "apps/desktop/src/services/yunbaoApi.ts"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/routes/preferences.py"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/SystemPreferencesModal.tsx",
+        "apps/desktop/src/components/ThemeManager.tsx",
+        "apps/desktop/src/components/YunbaoSettingsPanel.tsx"
+      ],
+      "g2_presentation_adoption": "exact-adopt",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/settings/SettingsDialog.vue",
+        "src/components/settings/ProviderManager.vue",
+        "src/composables/client/useAppearance.ts",
+        "src/components/ui/SegmentedControl.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_preferences_routes.py",
+        "services/orchestrator/tests/test_theme_preferences.py",
+        "apps/desktop/src/components/settingsVisualContract.test.ts",
+        "apps/desktop/src/services/documentAppearance.test.ts",
+        "apps/desktop/src/services/ctyunWorkspacePreferences.test.ts",
+        "apps/desktop/src/services/fontSizePreference.test.ts",
+        "apps/desktop/src/services/themeApi.test.ts"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "The settings TSX no longer owns raw scenario or credential storage and backend credential failure cannot report success; legacy WebView secret-key removal still requires an explicit data migration gate, while every settings page, provider/model control, font scale, icon and overlay still needs installed fixed-G2 interaction acceptance."
+      ]
+    },
+    {
+      "id": "desktop-pet",
+      "data_roots": [
+        "defaults:com.ctyun.yunbao.companion/*",
+        "bundle:Resources/embedded-pet/云宝桌宠.app"
+      ],
+      "stable_ids": [
+        "pet_bundle_id",
+        "ctyun_form",
+        "display_mode",
+        "scenario"
+      ],
+      "lifecycle": "The embedded companion keeps Yunbao identity and behavior; settings write its own defaults domain with stop-write-restart ordering. The main working indicator uses the approved Kimi 2.1.1 CSS motion; YunbaoMascot remains a reference-only component without a published message consumer.",
+      "delete_restore_rule": "Pet data remains isolated from the standalone Yunbao app; preference writes are key-whitelisted and restart-safe, and workstation removal must not delete external pet data.",
+      "data_owners": [
+        "services/orchestrator/src/yunbao_data.py"
+      ],
+      "command_owners": [
+        "services/orchestrator/src/main.py",
+        "apps/desktop/src/services/yunbaoApi.ts"
+      ],
+      "runtime_bridges": [
+        "services/orchestrator/src/yunbao_data.py"
+      ],
+      "presentation_owners": [
+        "apps/desktop/src/components/YunbaoSettingsPanel.tsx"
+      ],
+      "g2_presentation_adoption": "g2-primitive-composition",
+      "upstream_data_policy": "preserve-yunbao-authority",
+      "g2_source_evidence": [
+        "src/components/settings/SettingsDialog.vue",
+        "src/components/ui/SegmentedControl.vue"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_pet_settings_domain.py",
+        "apps/desktop/src/components/settingsVisualContract.test.ts"
+      ],
+      "status": "open",
+      "open_gaps": [
+        "Desktop-pet identity, data and behavior remain Yunbao-owned; only its settings surface composes G2 controls, and installed interaction evidence remains open. The main working indicator follows the G2 presentation contract without replacing Yunbao companion assets."
+      ]
+    }
+  ],
+  "presentation_routes": {
+    "sealed_message": {
+      "owner": "apps/desktop/src/components/ChatMessageStructuredContent.tsx",
+      "host": "apps/desktop/src/components/ChatFeed.tsx"
+    },
+    "live_activity": {
+      "owner": "apps/desktop/src/components/ChatMessageStructuredContent.tsx",
+      "host": "apps/desktop/src/components/ChatFeed.tsx"
+    },
+    "command_activity_overview": {
+      "owner": "apps/desktop/src/components/chat/CommandActivityOverview.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "dock_work": {
+      "owner": "apps/desktop/src/components/chat/ChatDock.tsx",
+      "host": "apps/desktop/src/components/ChatFeed.tsx"
+    },
+    "assistant_identity": {
+      "owner": "apps/desktop/src/components/chat/WorkingIndicator.tsx",
+      "host": "apps/desktop/src/components/ChatFeedWorkingIdentity.tsx"
+    },
+    "annotations": {
+      "owner": "apps/desktop/src/components/chat/AnnotationsManagerPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "annotation_selection": {
+      "owner": "apps/desktop/src/components/chat/AnnotationAffordances.tsx",
+      "host": "apps/desktop/src/components/ChatFeed.tsx"
+    },
+    "annotation_composer": {
+      "owner": "apps/desktop/src/components/ComposerAnnotationsPopover.tsx",
+      "host": "apps/desktop/src/components/ChatInputBar.tsx"
+    },
+    "message_selection": {
+      "owner": "apps/desktop/src/components/chat/MessageSelectionToolbar.tsx",
+      "host": "apps/desktop/src/components/ChatFeed.tsx"
+    },
+    "side_chat": {
+      "owner": "apps/desktop/src/components/ScratchDiscussionPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "thinking_detail": {
+      "owner": "apps/desktop/src/components/chat/ThinkingPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "compaction_detail": {
+      "owner": "apps/desktop/src/components/chat/ThinkingPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "agent_detail": {
+      "owner": "apps/desktop/src/components/chat/AgentDetailPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "tool_diff_detail": {
+      "owner": "apps/desktop/src/components/chat/ToolDiffPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "diff_summary_detail": {
+      "owner": "apps/desktop/src/components/chat/DiffSummaryDetailPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "repository_diff_detail": {
+      "owner": "apps/desktop/src/components/chat/RepositoryDiffPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "file_detail": {
+      "owner": "apps/desktop/src/components/G2FilePreview.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "handoff": {
+      "owner": "apps/desktop/src/components/HandoffCard.tsx",
+      "host": "apps/desktop/src/App.tsx"
+    },
+    "handoff_detail": {
+      "owner": "apps/desktop/src/components/HandoffDetailPanel.tsx",
+      "host": "apps/desktop/src/components/RightPanel.tsx"
+    },
+    "notes": {
+      "owner": "apps/desktop/src/components/NotesMode.tsx",
+      "host": "apps/desktop/src/App.tsx"
+    },
+    "museum": {
+      "owner": "apps/desktop/src/components/YunbaoFeaturePanel.tsx",
+      "host": "apps/desktop/src/App.tsx"
+    }
+  },
+  "domains": [
+    {
+      "id": "runtime-state-tools",
+      "source": "clutch-v1.3",
+      "adoption": "inherit-contract",
+      "source_commit": "4a7729af2f7f986cd1dba383b2cfb1d2c769d8e5",
+      "capability_ids": [
+        "sole-owner-runner-structured-callbacks",
+        "server-owned-queue",
+        "closed-socket-protection"
+      ],
+      "upstream_paths": [
+        "services/orchestrator/src/chat_runner.py",
+        "services/orchestrator/src/chat_events.py",
+        "services/orchestrator/src/plain_chat_pool_queue.py",
+        "services/orchestrator/src/run_state_store.py",
+        "services/orchestrator/src/tool_steps.py"
+      ],
+      "covered_contracts": [
+        "sole-owner chat runner and structured callbacks",
+        "server-owned FIFO queue with stable ids, inject priority, cancel and drain",
+        "closed WebSocket/ASGI live emit protection",
+        "Todo Goal Plan Tool Question Verification Diff Subtask state patches",
+        "all 17 backend semantic blocks keep one canonical kind and fixed-G2 destination; live and sealed narration/answer retain identity, order and kind",
+        "new Runner and Agent Executor prose emits narration/answer directly; generic text is historical restore compatibility only"
+      ],
+      "local_owners": [
+        "services/orchestrator/src/chat_message_blocks.py",
+        "services/orchestrator/src/chat_runner.py",
+        "services/orchestrator/src/chat_ws_events.py",
+        "services/orchestrator/src/plain_chat_pool_queue.py",
+        "services/orchestrator/src/run_state_store.py"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/services/semanticBlockHandshakeContract.test.ts",
+        "services/orchestrator/tests/test_chat_message_blocks.py",
+        "services/orchestrator/tests/test_chat_events.py",
+        "services/orchestrator/tests/test_chat_runner.py",
+        "services/orchestrator/tests/test_chat_runner_diagnostics.py",
+        "services/orchestrator/tests/test_chat_queue.py",
+        "services/orchestrator/tests/test_plain_chat_pool_queue.py",
+        "services/orchestrator/tests/test_ws_transport_errors.py"
+      ]
+    },
+    {
+      "id": "runtime-control-and-tool-policy",
+      "source": "clutch-v1.3",
+      "adoption": "inherit-contract",
+      "source_commit": "4a7729af2f7f986cd1dba383b2cfb1d2c769d8e5",
+      "capability_ids": [
+        "plan-approval-tool-skip",
+        "maximum-step-final-summary",
+        "web-budget-live-facts"
+      ],
+      "upstream_paths": [
+        "services/orchestrator/src/mcp_react.py",
+        "services/orchestrator/src/run_control.py",
+        "services/orchestrator/src/tool_use_policy.py"
+      ],
+      "covered_contracts": [
+        "plan approval execute reminder and tool-skip enforcement",
+        "maximum tool steps followed by a no-tool final summary",
+        "network soft and hard budgets",
+        "live-fact tool requirement and search-result-page rejection"
+      ],
+      "local_owners": [
+        "services/orchestrator/src/mcp_react.py",
+        "services/orchestrator/src/run_control.py",
+        "services/orchestrator/src/tool_use_policy.py"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_mcp_react.py",
+        "services/orchestrator/tests/test_mcp_react_runtime_guards.py",
+        "services/orchestrator/tests/test_structured_builtin_tools.py",
+        "services/orchestrator/tests/test_web_tools.py"
+      ]
+    },
+    {
+      "id": "runtime-shell-files-and-background",
+      "source": "clutch-v1.3",
+      "adoption": "inherit-contract",
+      "source_commit": "4a7729af2f7f986cd1dba383b2cfb1d2c769d8e5",
+      "capability_ids": [
+        "shell-files-patch-background"
+      ],
+      "upstream_paths": [
+        "services/orchestrator/src/apply_patch.py",
+        "services/orchestrator/src/bg_jobs.py",
+        "services/orchestrator/src/bg_jobs_monitor.py",
+        "services/orchestrator/src/foreground_shell.py"
+      ],
+      "covered_contracts": [
+        "patch End Patch recovery and failure fallback",
+        "workspace file-change detection",
+        "foreground to background command transfer",
+        "background job monitoring and sealed evidence",
+        "G2 ActivityRun, Dock, and run-output surfaces read one neutral PTY and dispatch snapshot instead of Clutch state"
+      ],
+      "local_owners": [
+        "apps/desktop/src/services/yunbaoRuntimePort.ts",
+        "apps/desktop/src/services/clutchYunbaoRuntimePort.ts",
+        "apps/desktop/src/services/yunbaoRuntimeComposition.ts",
+        "apps/desktop/src/components/chatFeedProjection.ts",
+        "apps/desktop/src/services/commandActivityRuntime.ts",
+        "apps/desktop/src/services/commandDispatchUtils.ts",
+        "apps/desktop/src/services/chatOutputTarget.ts",
+        "services/orchestrator/src/apply_patch.py",
+        "services/orchestrator/src/bg_jobs.py",
+        "services/orchestrator/src/foreground_shell.py",
+        "services/orchestrator/src/main.py",
+        "services/orchestrator/src/run_state_store.py",
+        "services/orchestrator/src/workspace_changes.py"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/uiContract/visibleTerminalRetirement.test.ts",
+        "apps/desktop/src/services/commandActivityRuntime.test.ts",
+        "apps/desktop/src/services/commandDispatchUtils.test.ts",
+        "apps/desktop/src/services/chatOutputTarget.test.ts",
+        "services/orchestrator/tests/test_apply_patch.py",
+        "services/orchestrator/tests/test_background_commands.py"
+      ]
+    },
+    {
+      "id": "runtime-agent-manager-capabilities",
+      "source": "clutch-v1.3",
+      "adoption": "adapt-contract",
+      "source_commit": "4a7729af2f7f986cd1dba383b2cfb1d2c769d8e5",
+      "capability_ids": [
+        "agent-manager-runtime-parity"
+      ],
+      "upstream_paths": [
+        "services/orchestrator/src/agent_prompt.py",
+        "services/orchestrator/src/capability_pack.py",
+        "services/orchestrator/src/mcp_resources.py"
+      ],
+      "covered_contracts": [
+        "MCP server binding testing tools resources and discovery",
+        "Skills catalog and runtime precedence",
+        "resource pinning for chat",
+        "layered prompts and capability pack runtime parity"
+      ],
+      "local_owners": [
+        "apps/desktop/src/components/AgentManager.tsx",
+        "apps/desktop/src/components/McpServerHub.tsx",
+        "apps/desktop/src/components/SkillsRegistry.tsx",
+        "services/orchestrator/src/agent_prompt.py",
+        "services/orchestrator/src/capability_pack.py",
+        "services/orchestrator/src/mcp_resources.py"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_agent_mcp.py",
+        "services/orchestrator/tests/test_agent_manager_runtime.py",
+        "services/orchestrator/tests/test_agent_prompt_upstream_sync.py",
+        "services/orchestrator/tests/test_agent_skills.py",
+        "services/orchestrator/tests/test_capability_pack_runtime.py",
+        "services/orchestrator/tests/test_mcp_api_extensions.py",
+        "services/orchestrator/tests/test_mcp_registry.py",
+        "apps/desktop/src/services/agentConfiguration.test.ts",
+        "apps/desktop/src/services/agentRuntimeCapabilities.test.ts"
+      ]
+    },
+    {
+      "id": "event-transport",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "apps/kimi-web/src/composables/client/eventBatcher.ts",
+        "apps/kimi-web/src/api/daemon/ws.ts"
+      ],
+      "local_owners": [
+        "apps/desktop/src/services/clutchStateEventBatcher.ts",
+        "apps/desktop/src/services/webSocketReconnect.ts",
+        "apps/desktop/src/services/clutchState.ts"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/services/clutchStateEventBatcher.test.ts",
+        "apps/desktop/src/services/webSocketReconnect.test.ts"
+      ]
+    },
+    {
+      "id": "streaming-markdown",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "apps/kimi-web/src/components/chat/Markdown.vue",
+        "apps/kimi-web/src/lib/markdownPerformance.ts"
+      ],
+      "local_owners": [
+        "apps/desktop/src/components/chatContentRender.tsx",
+        "apps/desktop/src/services/markdownRenderPlan.ts"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/components/chatContentRender.test.tsx",
+        "apps/desktop/src/services/markdownRenderPlan.test.ts"
+      ]
+    },
+    {
+      "id": "tool-and-evidence-cards",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "apps/kimi-web/src/components/chat/tool-calls/**",
+        "apps/kimi-web/src/lib/toolMeta.ts",
+        "apps/kimi-web/src/components/chat/ActivityRun.vue",
+        "apps/kimi-web/src/components/chat/ApprovalCard.vue",
+        "apps/kimi-web/src/components/chat/QuestionCard.vue"
+      ],
+      "local_owners": [
+        "apps/desktop/src/services/toolSemantics.ts",
+        "apps/desktop/src/services/structuredStateNormalization.ts",
+        "apps/desktop/src/services/agentActivitySteps.ts",
+        "apps/desktop/src/services/chatOutputTarget.ts",
+        "apps/desktop/src/components/chatFeedProjection.ts",
+        "apps/desktop/src/components/ChatMessageStructuredContent.tsx",
+        "apps/desktop/src/components/chat/activityProjection.ts",
+        "apps/desktop/src/components/chat/TurnFold.tsx",
+        "apps/desktop/src/components/chat/ActivityRun.tsx",
+        "apps/desktop/src/components/chat/ApprovalCard.tsx",
+        "apps/desktop/src/components/chat/QuestionCard.tsx",
+        "apps/desktop/src/components/toolRenderers/ToolRendererPrimitives.tsx",
+        "apps/desktop/src/components/toolRenderers/ToolLine.tsx",
+        "apps/desktop/src/components/toolRenderers/ToolStepRenderer.tsx",
+        "apps/desktop/src/components/toolRenderers/toolRegistry.ts",
+        "apps/desktop/src/components/QuestionCardView.tsx",
+        "apps/desktop/src/components/PlanCardView.tsx"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/services/toolSemantics.test.ts",
+        "apps/desktop/src/services/agentActivitySteps.test.ts",
+        "apps/desktop/src/services/chatOutputTarget.test.ts",
+        "apps/desktop/src/components/chat/activityProjection.test.ts",
+        "apps/desktop/src/components/chat/ActivityRun.test.tsx",
+        "apps/desktop/src/components/toolRenderers/ToolStepRenderer.test.tsx",
+        "apps/desktop/src/components/toolRenderers/toolRegistry.test.tsx",
+        "apps/desktop/src/components/toolRenderers/toolMetadata.test.ts",
+        "apps/desktop/src/components/structuredAgentCards.test.tsx",
+        "apps/desktop/src/components/chatStructuredPresentation.test.tsx"
+      ]
+    },
+    {
+      "id": "work-dock",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "apps/kimi-web/src/components/chat/ChatDock.vue",
+        "apps/kimi-web/src/components/chat/TodoCard.vue",
+        "apps/kimi-web/src/components/chat/SubagentGrid.vue",
+        "apps/kimi-web/src/components/chat/AgentDetailPanel.vue"
+      ],
+      "local_owners": [
+        "apps/desktop/src/components/chat/ChatDock.tsx",
+        "apps/desktop/src/components/chat/WorkPill.tsx",
+        "apps/desktop/src/components/chat/TasksPane.tsx",
+        "apps/desktop/src/components/chat/SubagentGrid.tsx",
+        "apps/desktop/src/components/chat/AgentDetailPanel.tsx"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/components/chat/WorkPillRail.test.tsx",
+        "apps/desktop/src/components/chat/workPanels.test.tsx",
+        "apps/desktop/src/components/structuredAgentCards.test.tsx",
+        "apps/desktop/src/components/structuredAgentEvidenceCards.test.tsx"
+      ]
+    },
+    {
+      "id": "diff-detail-surfaces",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "apps/kimi-web/src/components/chat/ToolDiffPanel.vue",
+        "apps/kimi-web/src/components/chat/DiffLines.vue",
+        "apps/kimi-web/src/components/chat/DiffView.vue",
+        "apps/kimi-web/src/components/chat/tool-calls/EditTool.vue",
+        "apps/kimi-web/src/lib/toolDiff.ts",
+        "apps/kimi-web/src/lib/diffLines.ts",
+        "apps/kimi-web/src/lib/parseDiff.ts",
+        "apps/kimi-web/src/composables/useDetailPanel.ts"
+      ],
+      "local_owners": [
+        "apps/desktop/src/components/chat/ToolDiffPanel.tsx",
+        "apps/desktop/src/components/chat/DiffSummaryDetailPanel.tsx",
+        "apps/desktop/src/components/chat/RepositoryDiffPanel.tsx",
+        "apps/desktop/src/components/chat/DiffLines.tsx",
+        "apps/desktop/src/components/chat/toolDiffDetail.ts",
+        "apps/desktop/src/components/chat/useRepositoryDiffController.ts",
+        "apps/desktop/src/services/workspaceApi.ts",
+        "services/orchestrator/src/routes/workspace.py",
+        "services/orchestrator/src/workspace.py"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/components/chat/ToolDiffDetailContract.test.ts",
+        "apps/desktop/src/components/chat/toolDiffDetail.test.ts",
+        "apps/desktop/src/components/G2EvidenceRendererContract.test.ts",
+        "apps/desktop/src/components/chat/RepositoryDiffContract.test.ts",
+        "apps/desktop/src/components/chat/RepositoryDiffPanel.test.tsx",
+        "services/orchestrator/tests/test_workspaces_api.py"
+      ]
+    },
+    {
+      "id": "scroll-follow-navigation",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "apps/kimi-web/src/components/chat/ConversationPane.vue",
+        "apps/kimi-web/src/components/chat/ChatDock.vue"
+      ],
+      "local_owners": [
+        "apps/desktop/src/components/ChatMessageRail.tsx",
+        "apps/desktop/src/components/chatScrollHint.ts",
+        "apps/desktop/src/components/chatScrollAnchor.ts"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/components/ChatMessageRail.test.ts",
+        "apps/desktop/src/components/chatScrollHint.test.ts",
+        "apps/desktop/src/components/chatScrollAnchor.test.ts",
+        "apps/desktop/src/components/chatFeedLayout.test.ts"
+      ]
+    },
+    {
+      "id": "native-transcript",
+      "source": "kimi-transcript",
+      "adoption": "adapt-contract",
+      "source_commit": "491ebd050f421de231fc4c91cdb51f7c100db649",
+      "upstream_paths": [
+        "packages/transcript/src/model/**",
+        "packages/transcript/src/ops/**",
+        "packages/transcript/src/store/**",
+        "packages/transcript/src/granularity/**"
+      ],
+      "local_owners": [
+        "services/orchestrator/src/chat_ws_events.py",
+        "apps/desktop/src/services/clutchRuntimeDecoder.ts",
+        "apps/desktop/src/services/yunbaoRunSnapshotReducer.ts",
+        "apps/desktop/src/components/chatFeedProjection.ts"
+      ],
+      "contract_tests": [
+        "services/orchestrator/tests/test_chat_ws_events_architecture.py",
+        "apps/desktop/src/services/clutchState.test.ts",
+        "apps/desktop/src/components/chatStructuredPresentation.test.tsx"
+      ]
+    },
+    {
+      "id": "message-visual-system",
+      "source": "kimi-web-2.4.0-reference",
+      "adoption": "adapt-contract",
+      "source_version": "2.4.0",
+      "upstream_paths": [
+        "index.html",
+        "assets/index-CY1hEkQt.js",
+        "assets/index-yug3cXfh.css"
+      ],
+      "baseline_source": "kimi-web-2.4.0-reference",
+      "baseline_version": "2.4.0",
+      "ui_policy": "local-freeze-reopened-by-user-gate",
+      "local_owners": [
+        "apps/desktop/src/index.css",
+        "apps/desktop/src/services/chatIdentity.ts",
+        "apps/desktop/src/components/ChatFeed.tsx",
+        "apps/desktop/src/components/chatMessagePresentation.ts",
+        "apps/desktop/src/components/ui/YunbaoBrandMark.tsx",
+        "apps/desktop/src/components/chat/WorkingIndicator.tsx",
+        "apps/desktop/src/components/Header.tsx",
+        "apps/desktop/src/App.tsx"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/services/messageUiOwnershipContract.test.ts",
+        "apps/desktop/src/services/upstreamVisualContract.test.ts",
+        "apps/desktop/src/components/chatTypographyContract.test.tsx",
+        "apps/desktop/src/components/chatFeedLayout.test.ts",
+        "apps/desktop/src/components/chat/ChatDock.test.tsx",
+        "apps/desktop/src/components/ui/YunbaoBrandMark.test.tsx",
+        "apps/desktop/src/components/chat/WorkingIndicator.test.tsx",
+        "apps/desktop/src/components/G2DistStructuralContract.test.ts",
+        "apps/desktop/src/components/toolRenderers/toolRegistry.test.tsx"
+      ]
+    },
+    {
+      "id": "yunbao-message-extensions",
+      "adoption": "yunbao-product",
+      "local_owners": [
+        "apps/desktop/src/components/NotesMode.tsx",
+        "apps/desktop/src/components/ScratchDiscussionPanel.tsx",
+        "apps/desktop/src/components/ComposerAnnotationsPopover.tsx",
+        "apps/desktop/src/components/chat/AnnotationsManagerPanel.tsx",
+        "apps/desktop/src/components/chat/AnnotationAffordances.tsx",
+        "apps/desktop/src/components/chat/MessageSelectionToolbar.tsx",
+        "apps/desktop/src/components/HandoffCard.tsx",
+        "apps/desktop/src/components/HandoffDetailPanel.tsx",
+        "apps/desktop/src/components/FilesChangedChips.tsx",
+        "apps/desktop/src/components/YunbaoFeaturePanel.tsx"
+      ],
+      "contract_tests": [
+        "apps/desktop/src/services/notesModeLifecycle.test.ts",
+        "apps/desktop/src/services/annotationScope.test.ts",
+        "apps/desktop/src/components/G2AnnotationAndSelectionContract.test.ts",
+        "apps/desktop/src/components/annotationPresentation.test.tsx",
+        "apps/desktop/src/components/HandoffCard.test.ts",
+        "apps/desktop/src/components/WorkspaceDetailHandoff.test.tsx",
+        "apps/desktop/src/components/WorkspaceOverlayOwnership.test.ts",
+        "apps/desktop/src/components/NotesChromeOwnership.test.tsx",
+        "apps/desktop/src/services/messageUiOwnershipContract.test.ts"
+      ]
+    }
+  ]
+}

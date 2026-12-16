@@ -1,0 +1,37 @@
+name: 报告功能问题
+description: 用最小步骤说明哪项操作与预期不符
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容会公开。请移除密钥、用户目录、账号、配置和真实对话。敏感内容请走[私密报告](https://github.com/yundeipod4/yunbao-classic/security/advisories/new)。
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: 运行环境
+      description: 操作系统、源码提交或版本，浏览器开发版或桌面应用。
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: 输入或操作步骤
+      description: 请用虚构数据。注明切换窗口、授权、停止或重开等关键步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: detail-3
+    attributes:
+      label: 预期行为
+      description: 你希望看到什么结果？
+    validations:
+      required: true
+  - type: textarea
+    id: detail-4
+    attributes:
+      label: 实际行为
+      description: 界面和保存后的结果各是什么？如有报错，请仅摘录已脱敏的关键行。
+    validations:
+      required: true

@@ -1,0 +1,191 @@
+import { SIDECAR_BASE as BASE, sidecarFetch } from './sidecarUrl';
+
+export interface McpServer {
+  id: string;
+  name: string;
+  type: 'local' | 'remote';
+  transport: 'stdio' | 'http' | 'sse';
+  endpoint: string;
+  status: 'connected' | 'reconnecting' | 'failed';
+  toolsCount: number;
+  lastHeartbeat: string;
+  builtin?: boolean;
+  enabled?: boolean;
+  env?: Record<string, string>;
+  tools?: Array<{ name: string; description: string; inputSchema?: any }>;
+}
+
+export interface McpStatusResponse {
+  filesystem: {
+    connected: boolean;
+    tools: number;
+    workspace_path?: string | null;
+  };
+  servers: McpServer[];
+}
+
+export interface McpResourceItem {
+  uri: string;
+  name: string;
+  description?: string | null;
+  mimeType?: string | null;
+}
+
+export interface McpResourcePin {
+  server_id: string;
+  uri: string;
+  name: string;
+  mimeType?: string | null;
+  text?: string | null;
+}
+
+export async function fetchMcpStatus(): Promise<McpStatusResponse> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/status`);
+  if (!response.ok) throw new Error(`mcp status failed (${response.status})`);
+  return response.json() as Promise<McpStatusResponse>;
+}
+
+export async function registerMcpServer(payload: {
+  name: string;
+  transport: 'stdio' | 'http';
+  endpoint: string;
+  env?: Record<string, string>;
+}): Promise<McpStatusResponse> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/servers/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { detail?: { message?: string } };
+    throw new Error(body.detail?.message ?? `mcp register failed (${response.status})`);
+  }
+  return response.json() as Promise<McpStatusResponse>;
+}
+
+export async function removeMcpServer(id: string): Promise<McpStatusResponse> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/servers/remove`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+  });
+  if (!response.ok) throw new Error(`mcp remove failed (${response.status})`);
+  return response.json() as Promise<McpStatusResponse>;
+}
+
+export async function toggleMcpServer(id: string, enabled: boolean): Promise<McpStatusResponse> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/servers/toggle`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, enabled }),
+  });
+  if (!response.ok) throw new Error(`mcp toggle failed (${response.status})`);
+  return response.json() as Promise<McpStatusResponse>;
+}
+
+export async function saveMcpConfig(servers: any[]): Promise<McpStatusResponse> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/config/save`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ servers }),
+  });
+  if (!response.ok) throw new Error(`mcp config save failed (${response.status})`);
+  return response.json() as Promise<McpStatusResponse>;
+}
+
+export async function importClaudeMcp(): Promise<McpStatusResponse> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/import/claude`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  if (!response.ok) throw new Error(`mcp import from claude failed (${response.status})`);
+  return response.json() as Promise<McpStatusResponse>;
+}
+
+export interface McpProbeResult {
+  id: string;
+  name: string;
+  ok: boolean;
+  toolsCount: number;
+  tools: Array<{ name: string; description?: string }>;
+  error: string | null;
+}
+
+export async function testMcpServer(id: string): Promise<McpProbeResult> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/servers/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id }),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      detail?: { message?: string };
+    };
+    throw new Error(
+      body.detail?.message ?? `mcp test failed (${response.status})`,
+    );
+  }
+  return response.json() as Promise<McpProbeResult>;
+}
+
+export async function listMcpResources(serverId: string): Promise<{
+  server_id: string;
+  name: string;
+  resources: McpResourceItem[];
+  count: number;
+}> {
+  const response = await sidecarFetch(
+    `${BASE}/api/mcp/servers/${encodeURIComponent(serverId)}/resources`,
+  );
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      detail?: { message?: string };
+    };
+    throw new Error(
+      body.detail?.message ?? `mcp resources failed (${response.status})`,
+    );
+  }
+  return response.json();
+}
+
+export async function fetchMcpResourcePins(): Promise<McpResourcePin[]> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/resource-pins`);
+  if (!response.ok) return [];
+  const body = (await response.json()) as { pins?: McpResourcePin[] };
+  return body.pins ?? [];
+}
+
+export async function pinMcpResource(pin: {
+  server_id: string;
+  uri: string;
+  name?: string;
+  mimeType?: string | null;
+}): Promise<McpResourcePin[]> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/resource-pins`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(pin),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      detail?: { message?: string };
+    };
+    throw new Error(body.detail?.message ?? `pin failed (${response.status})`);
+  }
+  const body = (await response.json()) as { pins?: McpResourcePin[] };
+  return body.pins ?? [];
+}
+
+export async function unpinMcpResource(
+  serverId: string,
+  uri: string,
+): Promise<McpResourcePin[]> {
+  const response = await sidecarFetch(`${BASE}/api/mcp/resource-pins/remove`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ server_id: serverId, uri }),
+  });
+  if (!response.ok) throw new Error(`unpin failed (${response.status})`);
+  const body = (await response.json()) as { pins?: McpResourcePin[] };
+  return body.pins ?? [];
+}

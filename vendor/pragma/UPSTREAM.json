@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/pqpo/pragma",
+  "revision": "34c1c1db6d837bd36108b4f4651f8a6b24cf31bf",
+  "release": "v0.2.75 (prerelease)",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@10.12.1",
+  "archive": "pragma-sdk-source.tar.gz",
+  "entrypoints": [
+    "@pragma/core",
+    "@pragma/interpreter",
+    "@pragma/local-host",
+    "@pragma/runtime-pi"
+  ],
+  "patches": [
+    "pragma-checkpoint-release.patch",
+    "pragma-core-yunbao-lifecycle.patch",
+    "pragma-local-host-yunbao.patch",
+    "pragma-pi-yunbao.patch",
+    "pragma-yunbao-host-contracts.patch"
+  ]
+}

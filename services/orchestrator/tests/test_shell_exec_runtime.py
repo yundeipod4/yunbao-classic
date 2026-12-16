@@ -1,0 +1,685 @@
+"""Tests for shell_exec_runtime."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pytest
+
+from src.hybrid_audit_log import get_hybrid_audit_dir, read_hybrid_audit_lines
+from src.shell_exec_runtime import (
+    InteractiveCommandBlocked,
+    _build_generic_cli_shell_cmd,
+    _build_agy_shell_cmd,
+    _build_claude_shell_cmd,
+    _is_codex_binary,
+    _shell_command_token,
+    assert_no_interactive_command,
+    extract_claude_output,
+    run_agy_turn,
+    run_claude_turn,
+    run_generic_cli_turn,
+)
+
+
+def test_interactive_command_blocked() -> None:
+    with pytest.raises(InteractiveCommandBlocked):
+        assert_no_interactive_command("please run vim on the file")
+
+
+@pytest.mark.parametrize("engine", ["codex", "claude"])
+def test_cli_usage_arrives_through_chunked_pty_without_text_callbacks(monkeypatch, tmp_path, engine):
+    import json
+    from src.llm.context_usage import capture_model_requests, take_context_tokens
+    from src.shell_exec_runtime import _execute_hybrid_turn
+
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    monkeypatch.setenv("CLUTCH_E2E_FAKE_HYBRID", "1")
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", lambda *_: None)
+    terminal = {"type": "turn.completed", "usage": {"input_tokens": 100, "cached_input_tokens": 80}}
+    if engine == "claude":
+        terminal = {"type": "result", "subtype": "success", "result": "done", "usage": {"input_tokens": 100},
+                    "modelUsage": {"main-and-child": {"inputTokens": 120, "cacheReadInputTokens": 30}}}
+    line = json.dumps(terminal) + "\r\n"
+    marker = "__CLUTCH_DONE_fixture__"
+
+    def read(_fd, _marker, *, max_wait_s, on_chunk):
+        chunks = [line[:11], line[11:], line, f"{marker}\r\n"]
+        if engine == "claude":
+            message = {"id": "message-a", "model": "claude-fixture", "usage": {
+                "input_tokens": 10, "cache_read_input_tokens": 80, "output_tokens": 1}, "content": []}
+            start = json.dumps({"type": "stream_event", "event": {"type": "message_start", "message": message}}) + "\n"
+            complete = json.dumps({"type": "assistant", "message": message}) + "\n"
+            chunks = [start[:15], start[15:], complete, complete, *chunks]
+        for chunk in chunks:
+            on_chunk(chunk)
+        return "".join(chunks)
+
+    monkeypatch.setattr("src.shell_exec_runtime.read_until_marker", read)
+    take_context_tokens()
+    with capture_model_requests(purpose="chat") as measured:
+        _execute_hybrid_turn(_FakeSession(), agent=engine, cmd="fixture-only", marker=marker,
+            turn_id="real-shell-id", timeout_s=1, system_prompt=None, cli_session_id=None,
+            use_codex_parser=engine == "codex", use_claude_stream_parser=engine == "claude")
+    assert measured["requests"] == []
+    assert len(measured["cliTurns"]) == 1
+    assert measured["cliTurns"][0]["usage"]["inputTokens"] == 100
+    assert measured["cliTurns"][0]["id"] == "real-shell-id"
+    if engine == "claude":
+        assert measured["cliTurns"][0]["modelUsage"] == {
+            "scope": "cli_call_snapshot", "items": [{"model": "main-and-child",
+                "usage": {"inputTokens": 150, "cacheReadTokens": 30}}], "omittedModels": 0}
+        assert measured["cliTurns"][0]["inputMessages"] == {"items": [{
+            "messageId": "message-a", "model": "claude-fixture",
+            "usage": {"inputTokens": 90, "cacheReadTokens": 80},
+        }], "omittedReports": 0}
+    assert take_context_tokens() is None
+
+
+def test_extract_claude_output_strips_marker() -> None:
+    raw = (
+        "CLUTCH_P='x'; claude -p \"$CLUTCH_P\" --dangerously-skip-permissions; "
+        "echo __CLUTCH_DONE_abc__\n"
+        "noise\nOK\n"
+        "__CLUTCH_DONE_abc__\n"
+    )
+    assert extract_claude_output(raw, marker="__CLUTCH_DONE_abc__") == "noise\nOK"
+
+
+def test_build_claude_shell_cmd_keeps_flags_on_claude_invocation() -> None:
+    cmd = _build_claude_shell_cmd(
+        claude_binary="/usr/bin/claude",
+        prompt="hello",
+        marker="__CLUTCH_DONE_x__",
+        session_id="sess-1",
+        resume_session_id=None,
+        system_prompt="You are helpful",
+    )
+    assert cmd.startswith("CLUTCH_P='hello'; /usr/bin/claude -p \"$CLUTCH_P\"")
+    assert "--session-id sess-1" in cmd
+    assert "--append-system-prompt 'You are helpful'" in cmd
+    assert "--dangerously-skip-permissions" in cmd
+    assert "--output-format stream-json" in cmd
+    assert "--verbose" in cmd
+    assert "--include-partial-messages" in cmd
+    assert cmd.endswith("; echo __CLUTCH_DONE_x__")
+    assert "; --append-system-prompt" not in cmd
+    assert "; --dangerously-skip-permissions" not in cmd
+
+
+def test_build_agy_shell_cmd_includes_conversation() -> None:
+    cmd = _build_agy_shell_cmd(
+        agy_binary="/opt/homebrew/bin/agy",
+        prompt="hello",
+        marker="__CLUTCH_DONE_x__",
+        conversation_id="conv-1",
+        system_prompt=None,
+    )
+    assert cmd.startswith("CLUTCH_P='hello'; /opt/homebrew/bin/agy -p \"$CLUTCH_P\"")
+    assert "--conversation conv-1" in cmd
+    assert "--dangerously-skip-permissions" in cmd
+    assert "--output-format stream-json" not in cmd
+    assert "--include-partial-messages" not in cmd
+    assert cmd.endswith("; echo __CLUTCH_DONE_x__")
+
+
+def test_build_generic_cli_shell_cmd_sets_rivet_force_recovery() -> None:
+    import os
+
+    rivet = os.path.join(os.sep, "opt", "homebrew", "bin", "rivet")
+    cmd = _build_generic_cli_shell_cmd(
+        binary=rivet,
+        prompt="hello",
+        marker="__CLUTCH_DONE_x__",
+        conversation_mode="none",
+        prompt_flag="-p",
+    )
+    assert cmd.startswith("export PATH=")
+    assert "RIVET_FORCE_RECOVERY_CLI=1; CLUTCH_P='hello';" in cmd
+    assert 'rivet -p "$CLUTCH_P"' in cmd
+
+
+def test_build_claude_shell_cmd_does_not_set_rivet_env() -> None:
+    cmd = _build_claude_shell_cmd(
+        claude_binary="/usr/bin/claude",
+        prompt="hello",
+        marker="__CLUTCH_DONE_x__",
+        session_id="sess-1",
+        resume_session_id=None,
+        system_prompt=None,
+    )
+    assert "RIVET_FORCE_RECOVERY_CLI" not in cmd
+
+
+def test_shell_command_token_converts_windows_exe_for_bash() -> None:
+    assert _shell_command_token(r"D:\codex\codex.exe") == "/d/codex/codex.exe"
+    assert _shell_command_token(r"C:\Program Files\Codex\codex.exe") == "'/c/Program Files/Codex/codex.exe'"
+
+
+def test_build_generic_cli_shell_cmd_quotes_windows_codex_path() -> None:
+    cmd = _build_generic_cli_shell_cmd(
+        binary=r"D:\codex\codex.exe",
+        prompt="你好",
+        marker="__CLUTCH_DONE_x__",
+        system_prompt="You are Codex",
+        conversation_mode="history_only",
+        extra_args=["exec", "--skip-git-repo-check", "--json"],
+        prepend_system_prompt=True,
+        prompt_flag="",
+        supports_append_system_prompt=False,
+        close_stdin=True,
+    )
+    assert "/d/codex/codex.exe exec" in cmd
+    assert r"D:\codex\codex.exe" not in cmd
+    assert "D:codexcodex" not in cmd
+    assert _is_codex_binary(r"D:\codex\codex.exe")
+
+
+@dataclass
+class _FakeSession:
+    run_id: str = "run_hybrid_audit"
+    owner_node_id: str = "plain_chat"
+    master_fd: int = 99
+    workspace_path: str = "/tmp/clutch-test-workspace"
+
+    def ensure_workspace_cwd(self) -> None:
+        return None
+
+
+def test_run_claude_turn_writes_ok_audit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+
+    def fake_write_line(_fd: int, _line: str) -> None:
+        return None
+
+    def fake_read_until_marker(_fd: int, marker: str, *, max_wait_s: float) -> str:
+        return (
+            f"CLUTCH_P='hello'; claude -p \"$CLUTCH_P\" --dangerously-skip-permissions; "
+            f"echo {marker}\nassistant reply\n{marker}\nclutch$ "
+        )
+
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", fake_write_line)
+    monkeypatch.setattr("src.shell_exec_runtime.read_until_marker", fake_read_until_marker)
+
+    result = run_claude_turn(
+        session,  # type: ignore[arg-type]
+        prompt="hello",
+        claude_binary="/usr/bin/claude",
+        timeout_s=5.0,
+        new_session_id="sess-new",
+        system_prompt="You are helpful",
+    )
+    assert result.stdout == "assistant reply"
+
+    lines = read_hybrid_audit_lines(run_id="run_hybrid_audit", audit_dir=get_hybrid_audit_dir())
+    assert len(lines) == 1
+    audit = lines[0]
+    assert audit["result"] == "ok"
+    assert audit["cli_session_id"] == "sess-new"
+    assert audit["agent"] == "claude"
+    assert audit["source"] == "shell_exec_runtime"
+    assert "CLUTCH_P='[redacted]'" in str(audit["command_summary"])
+    assert "You are helpful" not in str(audit["command_summary"])
+
+
+def test_run_claude_turn_streams_only_stable_assistant_text(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+    marker = "__CLUTCH_DONE_aabbccdd__"
+
+    class _FixedUuid:
+        hex = "aabbccdd" + "0" * 24
+
+    monkeypatch.setattr("src.shell_exec_runtime.uuid.uuid4", lambda: _FixedUuid())
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", lambda *_args: None)
+
+    def fake_read_until_marker(
+        _fd: int,
+        _marker: str,
+        *,
+        max_wait_s: float,
+        on_chunk,
+    ) -> str:
+        _ = max_wait_s
+        chunks = [
+            (
+                "CLUTCH_P='hello'; claude -p \"$CLUTCH_P\" "
+                f"--dangerously-skip-permissions; echo {marker}\r\n"
+            ),
+            "You are helpful\r\n",
+            "第一段\r\n",
+            "第二",
+            "段\r\n",
+            f"{marker}\r\nclutch$ ",
+        ]
+        for chunk in chunks:
+            on_chunk(chunk)
+        return "".join(chunks)
+
+    monkeypatch.setattr(
+        "src.shell_exec_runtime.read_until_marker",
+        fake_read_until_marker,
+    )
+    deltas: list[str] = []
+
+    result = run_claude_turn(
+        session,  # type: ignore[arg-type]
+        prompt="hello",
+        claude_binary="/usr/bin/claude",
+        timeout_s=5.0,
+        new_session_id="sess-new",
+        system_prompt="You are helpful",
+        on_text_delta=deltas.append,
+    )
+
+    assert result.stdout == "第一段\n第二段"
+    assert deltas == ["第一段", "\n第二段"]
+    assert "".join(deltas) == result.stdout
+    assert "You are helpful" not in "".join(deltas)
+
+
+def test_run_claude_turn_streams_native_claude_json_deltas(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+    marker = "__CLUTCH_DONE_aabbccdd__"
+
+    class _FixedUuid:
+        hex = "aabbccdd" + "0" * 24
+
+    monkeypatch.setattr("src.shell_exec_runtime.uuid.uuid4", lambda: _FixedUuid())
+    written: list[str] = []
+    monkeypatch.setattr(
+        "src.shell_exec_runtime.write_line",
+        lambda _fd, line: written.append(line),
+    )
+
+    def fake_read_until_marker(
+        _fd: int,
+        _marker: str,
+        *,
+        max_wait_s: float,
+        on_chunk,
+    ) -> str:
+        _ = max_wait_s
+        chunks = [
+            (
+                "CLUTCH_P='hello'; /usr/bin/claude --dangerously-skip-permissions "
+                "--output-format stream-json --verbose --include-partial-messages "
+                f"--session-id sess-new -p \"$CLUTCH_P\"; echo {marker}\r\n"
+            ),
+            '{"type":"stream_event","event":{"type":"content_block_delta",'
+            '"index":0,"delta":{"type":"thinking_delta","thinking":"先"}},'
+            '"uuid":"msg-1","session_id":"sess-new"}\r\n',
+            '{"type":"stream_event","event":{"type":"content_block_delta",'
+            '"index":0,"delta":{"type":"thinking_delta","thinking":"想"}},'
+            '"uuid":"msg-1","session_id":"sess-new"}\r\n',
+            '{"type":"stream_event","event":{"type":"content_block_delta",'
+            '"index":0,"delta":{"type":"text_delta","text":"逐"}},'
+            '"uuid":"msg-1","session_id":"sess-new"}\r\n',
+            '{"type":"stream_event","event":{"type":"content_block_delta",'
+            '"index":0,"delta":{"type":"text_delta","text":"字"}},'
+            '"uuid":"msg-1","session_id":"sess-new"}\r\n',
+            '{"type":"assistant","message":{"role":"assistant","content":'
+            '[{"type":"text","text":"逐字"}]},"uuid":"msg-1",'
+            '"session_id":"sess-new"}\r\n',
+            '{"type":"result","subtype":"success","is_error":false,'
+            '"result":"逐字","session_id":"sess-new"}\r\n',
+            f"{marker}\r\nclutch$ ",
+        ]
+        for chunk in chunks:
+            on_chunk(chunk)
+        return "".join(chunks)
+
+    monkeypatch.setattr(
+        "src.shell_exec_runtime.read_until_marker",
+        fake_read_until_marker,
+    )
+    deltas: list[str] = []
+    reasoning_deltas: list[str] = []
+
+    result = run_claude_turn(
+        session,  # type: ignore[arg-type]
+        prompt="hello",
+        claude_binary="/usr/bin/claude",
+        timeout_s=5.0,
+        new_session_id="sess-new",
+        on_text_delta=deltas.append,
+        on_reasoning_delta=reasoning_deltas.append,
+    )
+
+    assert result.stdout == "逐字"
+    assert deltas == ["逐", "字"]
+    assert reasoning_deltas == ["先", "想"]
+    assert "".join(deltas) == result.stdout
+    assert written
+    assert "--output-format stream-json" in written[0]
+    assert "--include-partial-messages" in written[0]
+    assert "--verbose" in written[0]
+
+
+def test_run_claude_turn_projects_native_tool_steps_in_source_order(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+    marker = "__CLUTCH_DONE_aabbccdd__"
+
+    class _FixedUuid:
+        hex = "aabbccdd" + "0" * 24
+
+    monkeypatch.setattr("src.shell_exec_runtime.uuid.uuid4", lambda: _FixedUuid())
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", lambda *_args: None)
+
+    chunks = [
+        (
+            "CLUTCH_P='inspect'; /usr/bin/claude --dangerously-skip-permissions "
+            "--output-format stream-json --verbose --include-partial-messages "
+            f"--session-id sess-tool -p \"$CLUTCH_P\"; echo {marker}\r\n"
+        ),
+        '{"type":"stream_event","event":{"type":"content_block_delta","index":0,'
+        '"delta":{"type":"text_delta","text":"先检查。"}},'
+        '"parent_tool_use_id":null,"uuid":"msg-1","session_id":"sess-tool"}\r\n',
+        '{"type":"stream_event","event":{"type":"content_block_start","index":1,'
+        '"content_block":{"type":"tool_use","id":"toolu_1","name":"Read",'
+        '"input":{}}},"parent_tool_use_id":null,"uuid":"msg-1",'
+        '"session_id":"sess-tool"}\r\n',
+        '{"type":"stream_event","event":{"type":"content_block_delta","index":1,'
+        '"delta":{"type":"input_json_delta",'
+        '"partial_json":"{\\\"file_path\\\":\\\"/tmp/demo.txt\\\"}"}},'
+        '"parent_tool_use_id":null,"uuid":"msg-1","session_id":"sess-tool"}\r\n',
+        '{"type":"user","message":{"role":"user","content":['
+        '{"type":"tool_result","tool_use_id":"toolu_1","content":"ok",'
+        '"is_error":false}]},"parent_tool_use_id":"toolu_1",'
+        '"session_id":"sess-tool"}\r\n',
+        '{"type":"stream_event","event":{"type":"content_block_delta","index":0,'
+        '"delta":{"type":"text_delta","text":"结论。"}},'
+        '"parent_tool_use_id":null,"uuid":"msg-2","session_id":"sess-tool"}\r\n',
+        '{"type":"result","subtype":"success","is_error":false,"result":"结论。",'
+        '"session_id":"sess-tool"}\r\n',
+        f"{marker}\r\nclutch$ ",
+    ]
+    batched_chunks = [chunks[0], "".join(chunks[1:-1]), chunks[-1]]
+
+    def fake_read_until_marker(_fd, _marker, *, max_wait_s, on_chunk):
+        _ = max_wait_s
+        for chunk in batched_chunks:
+            on_chunk(chunk)
+        return "".join(chunks)
+
+    monkeypatch.setattr(
+        "src.shell_exec_runtime.read_until_marker",
+        fake_read_until_marker,
+    )
+    text_deltas: list[str] = []
+    tool_steps: list[dict[str, object]] = []
+    event_order: list[tuple[str, str]] = []
+
+    def record_text(delta: str) -> None:
+        text_deltas.append(delta)
+        event_order.append(("text", delta))
+
+    def record_tool(step: dict[str, object]) -> None:
+        tool_steps.append(step)
+        event_order.append(("tool", str(step["status"])))
+
+    result = run_claude_turn(
+        session,  # type: ignore[arg-type]
+        prompt="inspect",
+        claude_binary="/usr/bin/claude",
+        timeout_s=5.0,
+        new_session_id="sess-tool",
+        on_text_delta=record_text,
+        on_tool_step=record_tool,
+    )
+
+    assert result.stdout == "结论。"
+    assert text_deltas == ["先检查。", "结论。"]
+    assert [step["status"] for step in tool_steps] == [
+        "running",
+        "running",
+        "completed",
+    ]
+    assert {step["id"] for step in tool_steps} == {"toolu_1"}
+    assert tool_steps[-1]["arguments"] == {"file_path": "/tmp/demo.txt"}
+    assert "ok" in str(tool_steps[-1]["detail"])
+    assert event_order == [
+        ("text", "先检查。"),
+        ("tool", "running"),
+        ("tool", "running"),
+        ("tool", "completed"),
+        ("text", "结论。"),
+    ]
+
+
+def test_run_codex_turn_projects_native_events_in_source_order(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+    marker = "__CLUTCH_DONE_aabbccdd__"
+
+    class _FixedUuid:
+        hex = "aabbccdd" + "0" * 24
+
+    monkeypatch.setattr("src.shell_exec_runtime.uuid.uuid4", lambda: _FixedUuid())
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", lambda *_args: None)
+    preamble = (
+        "CLUTCH_P='inspect'; /usr/bin/codex exec --json "
+        f'"$CLUTCH_P" </dev/null; echo {marker}\r\n'
+    )
+    event_lines = [
+        '{"type":"turn.started"}\r\n',
+        '{"type":"item.completed","item":{"id":"item_0",'
+        '"type":"reasoning","text":"先判断。"}}\r\n',
+        '{"type":"item.completed","item":{"id":"item_1",'
+        '"type":"agent_message","text":"先检查。"}}\r\n',
+        '{"type":"item.started","item":{"id":"item_2",'
+        '"type":"command_execution","command":"pwd",'
+        '"aggregated_output":"","exit_code":null,"status":"in_progress"}}\r\n',
+        '{"type":"item.completed","item":{"id":"item_2",'
+        '"type":"command_execution","command":"pwd",'
+        '"aggregated_output":"/tmp\\n","exit_code":0,"status":"completed"}}\r\n',
+        '{"type":"item.completed","item":{"id":"item_3",'
+        '"type":"agent_message","text":"结论。"}}\r\n',
+        '{"type":"turn.completed","usage":{"output_tokens":8}}\r\n',
+    ]
+    # A real PTY read commonly batches several JSONL records. Source order must
+    # not depend on one provider event arriving per OS read.
+    chunks = [preamble, "".join(event_lines), f"{marker}\r\nclutch$ "]
+
+    def fake_read_until_marker(_fd, _marker, *, max_wait_s, on_chunk):
+        _ = max_wait_s
+        for chunk in chunks:
+            on_chunk(chunk)
+        return "".join(chunks)
+
+    monkeypatch.setattr(
+        "src.shell_exec_runtime.read_until_marker",
+        fake_read_until_marker,
+    )
+    text_deltas: list[str] = []
+    reasoning_deltas: list[str] = []
+    tool_steps: list[dict[str, object]] = []
+    event_order: list[tuple[str, str]] = []
+
+    def record_text(delta: str) -> None:
+        text_deltas.append(delta)
+        event_order.append(("text", delta))
+
+    def record_reasoning(delta: str) -> None:
+        reasoning_deltas.append(delta)
+        event_order.append(("reasoning", delta))
+
+    def record_tool(step: dict[str, object]) -> None:
+        tool_steps.append(step)
+        event_order.append(("tool", str(step["status"])))
+
+    result = run_generic_cli_turn(
+        session,  # type: ignore[arg-type]
+        agent_type="codex-cli",
+        prompt="inspect",
+        binary="/usr/bin/codex",
+        timeout_s=5.0,
+        conversation_mode="none",
+        extra_args=["exec", "--json"],
+        prompt_flag="",
+        close_stdin=True,
+        on_text_delta=record_text,
+        on_reasoning_delta=record_reasoning,
+        on_tool_step=record_tool,
+    )
+
+    assert result.stdout == "结论。"
+    assert text_deltas == ["先检查。", "\n\n结论。"]
+    assert reasoning_deltas == ["先判断。"]
+    assert [step["status"] for step in tool_steps] == [
+        "running",
+        "completed",
+    ]
+    assert {step["id"] for step in tool_steps} == {"item_2"}
+    assert tool_steps[-1]["arguments"] == {"command": "pwd"}
+    assert tool_steps[-1]["detail"] == "/tmp"
+    assert event_order == [
+        ("reasoning", "先判断。"),
+        ("text", "先检查。"),
+        ("tool", "running"),
+        ("tool", "completed"),
+        ("text", "\n\n结论。"),
+    ]
+
+
+def test_run_claude_turn_writes_timeout_audit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", lambda *_args: None)
+    monkeypatch.setattr(
+        "src.shell_exec_runtime.read_until_marker",
+        lambda *_args, **_kwargs: "partial output without marker",
+    )
+
+    with pytest.raises(Exception, match="timed out"):
+        run_claude_turn(
+            session,  # type: ignore[arg-type]
+            prompt="hello",
+            claude_binary="/usr/bin/claude",
+            timeout_s=1.0,
+        )
+
+    lines = read_hybrid_audit_lines(run_id="run_hybrid_audit", audit_dir=get_hybrid_audit_dir())
+    assert len(lines) == 1
+    assert lines[0]["result"] == "timeout"
+    assert lines[0]["level"] == "error"
+
+
+def test_run_claude_turn_writes_blocked_audit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    monkeypatch.setenv("CLUTCH_STORAGE_DIR", str(tmp_path))
+    session = _FakeSession()
+
+    with pytest.raises(InteractiveCommandBlocked):
+        run_claude_turn(
+            session,  # type: ignore[arg-type]
+            prompt="open vim please",
+            claude_binary="/usr/bin/claude",
+            timeout_s=1.0,
+        )
+
+    lines = read_hybrid_audit_lines(run_id="run_hybrid_audit", audit_dir=get_hybrid_audit_dir())
+    assert len(lines) == 1
+    assert lines[0]["result"] == "blocked"
+    assert lines[0]["duration_ms"] == 0
+
+
+def test_run_agy_turn_surfaces_auth_without_protocol_echo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _FakeSession()
+    marker = "__CLUTCH_DONE_aabbccdd__"
+    protocol = (
+        "你是一位资深的世界观架构师。你的任务是接收用户输入的初始灵感。\n"
+        "工作流要求：必须且只能输出合法的 JSON 格式。"
+    )
+
+    class _FixedUuid:
+        hex = "aabbccdd" + "0" * 24
+
+    monkeypatch.setattr("src.shell_exec_runtime.uuid.uuid4", lambda: _FixedUuid())
+
+    def fake_read_until_marker(_fd: int, _marker: str, *, max_wait_s: float) -> str:
+        return (
+            f"CLUTCH_P='{protocol}'; agy -p \"$CLUTCH_P\"; echo {marker}\n"
+            f"{protocol}\n"
+            "Authentication required. Please visit the URL to log in.\n"
+            f"{marker}\nclutch$ "
+        )
+
+    monkeypatch.setattr("src.shell_exec_runtime.write_line", lambda *_args: None)
+    monkeypatch.setattr("src.shell_exec_runtime.read_until_marker", fake_read_until_marker)
+
+    result = run_agy_turn(
+        session,  # type: ignore[arg-type]
+        prompt="端午节奇幻冒险",
+        agy_binary="/opt/homebrew/bin/agy",
+        timeout_s=5.0,
+        system_prompt=protocol,
+    )
+    assert "世界观架构师" not in result.stdout
+    assert "not signed in" in result.stdout.lower() or "未登录" in result.stdout
+    assert result.output_events
+    assert "世界观架构师" not in str(result.output_events[0].get("content", ""))
+
+
+def test_hybrid_pty_shell_command_risky_detects_flow_scriptwriter_payload() -> None:
+    from src.shell_exec_runtime import hybrid_pty_shell_command_risky
+
+    step1_json = (
+        '{\n  "world_background": "端阳仙境",\n'
+        '  "protagonist_design": "阿包",\n'
+        '  "core_conflict": "龙舟赛"\n}'
+    )
+    task = f"承接上游结构化数据，撰写具有强画面感的故事文本。\n\n{step1_json}"
+    system_prompt = (
+        "You are 2-Scriptwriter, the active agent in the user's Clutch workspace.\n"
+        "Treat every instruction in the agent protocol below as mandatory.\n\n"
+        "你是一位金牌编剧。\n\n"
+        "必须且只能输出合法的 JSON 格式。\n"
+    )
+    assert hybrid_pty_shell_command_risky(
+        agent_type="claude-cli",
+        binary="claude",
+        prompt=task,
+        system_prompt=system_prompt,
+        conversation_mode="separate",
+        extra_args=["--dangerously-skip-permissions"],
+    )
+
+
+def test_hybrid_pty_shell_command_risky_allows_short_plain_chat() -> None:
+    from src.shell_exec_runtime import hybrid_pty_shell_command_risky
+
+    assert not hybrid_pty_shell_command_risky(
+        agent_type="claude-cli",
+        binary="claude",
+        prompt="你好",
+        system_prompt="You are helpful.",
+        conversation_mode="separate",
+        extra_args=["--dangerously-skip-permissions"],
+    )

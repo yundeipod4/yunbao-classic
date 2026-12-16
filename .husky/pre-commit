@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+set -e
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$STAGED" ] && exit 0
+
+if echo "$STAGED" | grep -qE '^(apps/desktop/src/|services/orchestrator/src/|packages/)'; then
+  (
+    # Git exports repository-local variables to hooks. Tests create their
+    # own repositories; inherited GIT_DIR/INDEX must not redirect their writes.
+    unset $(git rev-parse --local-env-vars)
+    ./scripts/verify.sh
+  )
+fi

@@ -1,0 +1,37 @@
+[package]
+name = "yunbao-workstation"
+version = "0.2.8"
+description = "Yunbao Workstation desktop shell and Python sidecar host"
+edition = "2021"
+
+[lib]
+name = "yunbao_workstation_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+default = []
+e2e-testing = ["dep:tauri-plugin-playwright"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-playwright = { version = "0.4", optional = true }
+uuid = { version = "1", features = ["v4"] }
+serde_json = "1"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+dispatch2 = "0.3"

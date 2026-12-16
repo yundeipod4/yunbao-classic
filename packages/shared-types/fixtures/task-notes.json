@@ -1,0 +1,400 @@
+{
+  "current_reference_case": {
+    "input": {
+      "run_id": "run-a",
+      "agent_goal": {"title": "补安装验证", "progress": 0, "done": false, "private": "不得送模"},
+      "agent_todos": [{"id": "todo-1", "content": "验证暂停", "status": "completed", "private": "不得送模"}],
+      "messages": [{"id": "m1", "agent": "User", "text": "暂停仍需安装验证"}]
+    },
+    "expected": {
+      "agent_goal": {"title": "补安装验证", "progress": 0, "done": false},
+      "agent_todos": [{"id": "todo-1", "content": "验证暂停", "status": "completed"}]
+    }
+  },
+  "update_request": {
+    "request_id": "explicit-update",
+    "model_id": "session-choice",
+    "document_id": null,
+    "expected_revision": 0,
+    "range": null,
+    "entry_ids": null
+  },
+  "input": {
+    "run_id": "run-a",
+    "status": "idle",
+    "messages": [
+      {
+        "id": "m-feedback",
+        "agent": "User",
+        "text": "暂停以后还在执行"
+      },
+      {
+        "id": "m-confirm",
+        "agent": "User",
+        "text": "好，继续。保留已通过的回归，只补缺失验证"
+      },
+      {
+        "id": "m-claim",
+        "agent": "Assistant",
+        "text": "",
+        "contentBlocks": [
+          {
+            "id": "block:0",
+            "kind": "answer",
+            "text": "修好了",
+            "seq": 0,
+            "lifecycle": "sealed"
+          }
+        ]
+      },
+      {
+        "id": "m-tool-a",
+        "agent": "Assistant",
+        "text": "",
+        "turnId": "turn-a",
+        "contentBlocks": [
+          {
+            "id": "block:0",
+            "kind": "tool",
+            "toolStepId": "tool-a",
+            "seq": 0,
+            "lifecycle": "failed"
+          }
+        ],
+        "toolSteps": [
+          {
+            "id": "tool-a",
+            "kind": "execute",
+            "tool": "Bash",
+            "title": "自动回归",
+            "status": "failed",
+            "detail": "1 failed"
+          }
+        ]
+      },
+      {
+        "id": "m-tool-b",
+        "agent": "Assistant",
+        "text": "",
+        "turnId": "turn-b",
+        "contentBlocks": [
+          {
+            "id": "block:0",
+            "kind": "tool",
+            "toolStepId": "tool-b",
+            "seq": 0,
+            "lifecycle": "sealed"
+          }
+        ],
+        "toolSteps": [
+          {
+            "id": "tool-b",
+            "kind": "execute",
+            "tool": "Bash",
+            "title": "自动回归",
+            "status": "completed",
+            "detail": "5 passed"
+          }
+        ]
+      }
+    ]
+  },
+  "document": {
+    "id": "notes-a",
+    "run_id": "run-a",
+    "revision": 4,
+    "updated_at": "2026-09-08T10:00:00Z",
+    "last_update_request_id": "update-4",
+    "source_range": {
+      "captured_at": "2026-09-08T09:59:00Z",
+      "first_message_id": "m-feedback",
+      "last_message_id": "m-tool-b",
+      "coverage": "partial",
+      "limitations": ["工具详情是结果预览，完整原始输出未证实保留"]
+    },
+    "entries": [
+      {
+        "id": "issue-stop",
+        "title": "暂停以后还在执行",
+        "task_context": {
+          "text": "验证暂停后的执行收尾",
+          "sources": [
+            {
+              "key": {
+                "kind": "message",
+                "run_id": "run-a",
+                "message_id": "m-feedback"
+              },
+              "excerpt": "暂停以后还在执行"
+            }
+          ],
+          "basis": "inference"
+        },
+        "requirements": [
+          {
+            "text": "保留已通过的回归，只补缺失验证",
+            "sources": [
+              {
+                "key": {
+                  "kind": "message",
+                  "run_id": "run-a",
+                  "message_id": "m-confirm"
+                },
+                "excerpt": "保留已通过的回归，只补缺失验证"
+              }
+            ],
+            "basis": "inference",
+            "state": "confirmed"
+          }
+        ],
+        "feedback": [
+          {
+            "text": "用户报告暂停以后还在执行",
+            "sources": [
+              {
+                "key": {
+                  "kind": "message",
+                  "run_id": "run-a",
+                  "message_id": "m-feedback"
+                },
+                "excerpt": "暂停以后还在执行"
+              }
+            ],
+            "basis": "inference",
+            "intent": "issue"
+          },
+          {
+            "text": "用户授权继续",
+            "sources": [
+              {
+                "key": {
+                  "kind": "message",
+                  "run_id": "run-a",
+                  "message_id": "m-confirm"
+                },
+                "excerpt": "好，继续"
+              }
+            ],
+            "basis": "inference",
+            "intent": "continue"
+          }
+        ],
+        "attempts": [
+          {
+            "id": "attempt-a",
+            "text": "修复 A 的测试失败",
+            "sources": [
+              {
+                "key": {
+                  "kind": "tool",
+                  "run_id": "run-a",
+                  "turn_id": "turn-a",
+                  "tool_id": "tool-a"
+                },
+                "excerpt": "1 failed"
+              }
+            ],
+            "basis": "inference",
+            "result": "失败",
+            "failure_reason": null,
+            "evidence_ids": [
+              "e-fail"
+            ]
+          },
+          {
+            "id": "attempt-b",
+            "text": "修复 B 的定向回归通过",
+            "sources": [
+              {
+                "key": {
+                  "kind": "tool",
+                  "run_id": "run-a",
+                  "turn_id": "turn-b",
+                  "tool_id": "tool-b"
+                },
+                "excerpt": "5 passed"
+              }
+            ],
+            "basis": "inference",
+            "result": "自动回归通过；安装未验",
+            "failure_reason": null,
+            "evidence_ids": [
+              "e-pass"
+            ]
+          }
+        ],
+        "evidence": [
+          {
+            "id": "e-claim",
+            "kind": "agent_claim",
+            "outcome": "reported",
+            "scope": "停止按钮定向自动回归；不含安装验证",
+            "text": "Agent 声称修好了",
+            "sources": [
+              {
+                "key": {
+                  "kind": "message",
+                  "run_id": "run-a",
+                  "message_id": "m-claim"
+                },
+                "excerpt": "修好了"
+              }
+            ],
+            "basis": "inference"
+          },
+          {
+            "id": "e-fail",
+            "kind": "tool_result",
+            "outcome": "failed",
+            "scope": "停止按钮定向自动回归；不含安装验证",
+            "text": "1 failed",
+            "sources": [
+              {
+                "key": {
+                  "kind": "tool",
+                  "run_id": "run-a",
+                  "turn_id": "turn-a",
+                  "tool_id": "tool-a"
+                },
+                "excerpt": "1 failed"
+              }
+            ],
+            "basis": "inference"
+          },
+          {
+            "id": "e-pass",
+            "kind": "tool_result",
+            "outcome": "passed",
+            "scope": "停止按钮定向自动回归；不含安装验证",
+            "text": "5 passed",
+            "sources": [
+              {
+                "key": {
+                  "kind": "tool",
+                  "run_id": "run-a",
+                  "turn_id": "turn-b",
+                  "tool_id": "tool-b"
+                },
+                "excerpt": "5 passed"
+              }
+            ],
+            "basis": "inference"
+          }
+        ],
+        "reviews": [
+          {
+            "text": "已有自动回归，安装验证仍缺",
+            "sources": [],
+            "basis": "inference",
+            "state": "needs_check",
+            "evidence_ids": [
+              "e-pass"
+            ],
+            "remaining_questions": [
+              {
+                "text": "安装应用暂停后是否真正停止？",
+                "sources": [],
+                "basis": "manual"
+              }
+            ],
+            "next_steps": [
+              {
+                "text": "只补安装验证，保留已通过回归",
+                "sources": [],
+                "basis": "manual",
+                "kind": "execute"
+              },
+              {
+                "text": "请人核对安装行为",
+                "sources": [],
+                "basis": "manual",
+                "kind": "human_decision"
+              }
+            ]
+          }
+        ],
+        "relations": [],
+        "origin": "machine",
+        "created_revision": 1,
+        "updated_revision": 4
+      }
+    ]
+  },
+  "diagnostics": {
+    "input": {
+      "run_id": "run-diagnostic",
+      "messages": [
+        {
+          "id": "m-skill", "agent": "User", "text": "核查 Skill",
+          "skillActivation": {"id": "skill-a", "name": "skill-a", "source": "user-slash"}
+        },
+        {
+          "id": "m-failed", "agent": "Assistant", "turnId": "turn-a", "time": "14:00",
+          "toolSteps": [
+            {"id": "same-id", "tool": "read_skill", "arguments": {"key": "skill-a"}, "status": "failed", "detail": "not found"},
+            {"id": "todo", "tool": "todo_write", "status": "completed"}
+          ],
+          "contentBlocks": [
+            {"id": "block:0", "kind": "tool", "toolStepId": "same-id", "lifecycle": "failed"},
+            {"id": "block:1", "kind": "tool", "toolStepId": "todo", "lifecycle": "sealed"}
+          ]
+        },
+        {
+          "id": "m-compact", "agent": "System", "text": "generated digest, not raw evidence",
+          "metadata": {"origin": {"kind": "compaction_summary", "trigger": "auto", "tokensBefore": 900, "tokensAfter": 400}}
+        },
+        {
+          "id": "m-read", "agent": "Assistant", "turnId": "turn-b",
+          "toolSteps": [{"id": "same-id", "tool": "grep", "arguments": {"pattern": "absent"}, "status": "completed", "detail": "no matches"}],
+          "contentBlocks": [{"id": "block:0", "kind": "tool", "toolStepId": "same-id", "lifecycle": "sealed"}]
+        },
+        {
+          "id": "m-legacy", "agent": "Assistant",
+          "toolSteps": [{"id": "legacy-tool", "tool": "Bash", "status": "cancelled"}]
+        },
+        {
+          "id": "m-unknown", "agent": "Assistant", "turnId": "turn-c",
+          "contentBlocks": [{"id": "block:0", "kind": "tool", "toolStepId": "missing-result", "lifecycle": "sealed"}]
+        }
+      ],
+      "assistant_stream": {"turn_id": "turn-live", "blocks": [{"kind": "tool", "tool_step_id": "tool-live"}]},
+      "pending_tool_steps": [{"id": "tool-live", "tool": "Bash", "status": "awaiting"}]
+    },
+    "tool_statistics": {
+      "total": 6, "completed": 2, "failed": 1, "cancelled": 1,
+      "awaiting": 1, "running": 0, "rejected": 0, "unknown": 1,
+      "failure_rate": 0.3333333333333333
+    },
+    "availability": {
+      "tool_duration": "unavailable", "request_usage": "unavailable",
+      "context_composition": "unavailable", "skill_usage": "explicit_only"
+    }
+  },
+  "selection_conflict": {
+    "request": {
+      "request_id": "collect-1",
+      "title": "暂停问题复盘",
+      "room": "",
+      "kind": "entries",
+      "run_id": "run-a",
+      "document_id": "notes-a",
+      "selected": [
+        {
+          "entry_id": "issue-stop",
+          "revision": 3
+        }
+      ]
+    },
+    "expected": {
+      "detail": {
+        "code": "SELECTION_CHANGED",
+        "message": "Selected entry changed",
+        "message_zh": "所选事项已有更新，请核对后重新选择",
+        "retryable": false,
+        "changed_entry_ids": [
+          "issue-stop"
+        ]
+      }
+    }
+  }
+}

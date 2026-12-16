@@ -1,0 +1,17 @@
+title = "Yunbao Classic"
+[extend]
+useDefault = true
+
+# These fields store environment-variable names, not values. Scan both files.
+[[allowlists]]
+description = "Acceptance config references to the names of two environment variables"
+condition = "AND"
+paths = ['''(^|/)e2e/acceptance\.config(\.example)?\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"(image|text)_env_key":\s*"CLUTCH_E2E_(AGNES|DEEPSEEK)_KEY",?\s*$''']
+
+[[allowlists]]
+description = "Model family lookup fixture"
+condition = "AND"
+paths = ['''(^|/)services/orchestrator/tests/test_context_usage\.py$''']
+regexes = ['''^my-private-glm-5\.1$''']

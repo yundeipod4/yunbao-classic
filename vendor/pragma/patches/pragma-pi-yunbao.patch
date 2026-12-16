@@ -1,0 +1,1790 @@
+diff --git a/packages/runtime/pi/src/adapter.ts b/packages/runtime/pi/src/adapter.ts
+--- a/packages/runtime/pi/src/adapter.ts
++++ b/packages/runtime/pi/src/adapter.ts
+@@ -53,7 +53,7 @@
+   type PiNativeSession,
+ } from "./session.ts";
+ import { withPiToolApproval } from "./permissions.ts";
+-import { createResolvedPiTools } from "./tools.ts";
++import { createResolvedPiTools, installPiToolResultHook } from "./tools.ts";
+ import type {
+   CloudPiRuntimeAdapterOptions,
+   PiRuntimeStreamState,
+@@ -79,6 +79,7 @@
+ export function createPiRuntime(options: CloudPiRuntimeAdapterOptions = {}): RuntimeAdapter {
+   const modelProviderConverter = createPiModelProviderConverter({
+     agentContextWindow: options.agentContextWindow,
++    chatModelPolicy: options.chatModelPolicy,
+   });
+   const mcpToolRegistries = options.mcpToolRegistryPool ?? createMcpToolRegistryPool();
+   const descriptor = {
+@@ -105,7 +106,12 @@
+     id: "pi.resources",
+     readiness: runtimeFeature.degraded(PI_EVIDENCE_PENDING),
+     async prepare(ctx) {
+-      const loader = createResourceLoader(ctx.agent, ctx.workspace, ctx.agentContext.systemPrompt);
++      const loader = createResourceLoader(
++        ctx.agent,
++        ctx.workspace,
++        ctx.agentContext.systemPrompt,
++        options.resourcePolicy,
++      );
+       await loader.reload();
+       return loader;
+     },
+@@ -206,7 +212,9 @@
+         const selectedModel = ctx.request.modelSelection?.model;
+         const selectedProviderId = selectedModel?.providerId;
+         const cwd = ctx.workspace;
+-        const settingsManager = SettingsManager.create(cwd);
++        const settingsManager = options.resourcePolicy?.explicitOnly
++          ? SettingsManager.inMemory()
++          : SettingsManager.create(cwd);
+         const compactionKeepRecentTokens = settingsManager.getCompactionKeepRecentTokens();
+         settingsManager.applyOverrides({
+           compaction: {
+@@ -279,6 +287,10 @@
+             sessionOptions.thinkingLevel = defaultThinkingLevel;
+           }
+ 
++          if (options.resourcePolicy?.explicitOnly) {
++            sessionOptions.tools = resolvedTools.tools.map((tool) => tool.name);
++            sessionOptions.customTools = resolvedTools.tools.map((tool) => tool.tool);
++          } else {
+           const nativeApproval = permissions.nativeApproval;
+           sessionOptions.customTools = [
+             ...resolvedTools.tools.map((tool) => tool.tool),
+@@ -293,12 +305,15 @@
+             }),
+           ];
+ 
++          }
++
+           ({ session } = await timedPiPhase(
+             ctx.logger,
+             "agent_session_create",
+             sessionStartedAt,
+             async () => await createAgentSession(sessionOptions),
+           ));
++          installPiToolResultHook(session.agent);
+           ctx.logger.info("runtime.pi_session_ready", "Runtime session preparation completed", {
+             elapsedMs: piElapsedMs(sessionStartedAt),
+             toolCount: sessionOptions.customTools?.length ?? 0,
+@@ -349,7 +364,7 @@
+             modelProviderConverter.convertProvider(provider),
+           );
+         }
+-        return await startPiTurn(session, turn);
++        return await startPiTurn(session, turn, options.chatModelPolicy);
+       },
+       mapEvent: mapPiAgentEvent,
+       collectUsage(session) {
+diff --git a/packages/runtime/pi/src/index.ts b/packages/runtime/pi/src/index.ts
+--- a/packages/runtime/pi/src/index.ts
++++ b/packages/runtime/pi/src/index.ts
+@@ -9,6 +9,7 @@
+ export { listPiCompatibilityProfiles, type PiCompatibilityProfileDescriptor } from "./profiles.ts";
+ export type {
+   CloudPiRuntimeAdapterOptions,
++  PiChatModelPolicy,
+   PiRuntimePermissionMode,
+   PiModelProviderConfig,
+   PiProviderModelConfig,
+diff --git a/packages/runtime/pi/src/models.ts b/packages/runtime/pi/src/models.ts
+--- a/packages/runtime/pi/src/models.ts
++++ b/packages/runtime/pi/src/models.ts
+@@ -21,7 +21,7 @@
+   type PiCompatibilityProfile,
+ } from "./profiles.ts";
+ import { resolvePiEffectiveContextWindow } from "./context-window.ts";
+-import type { PiModelProviderConfig, PiProviderModelConfig } from "./types.ts";
++import type { PiChatModelPolicy, PiModelProviderConfig, PiProviderModelConfig } from "./types.ts";
+ 
+ const THINKING_LEVEL_LABELS = {
+   off: "Off",
+@@ -139,6 +139,7 @@
+ export function createPiModelProviderConverter(
+   options: {
+     readonly agentContextWindow?: number | undefined;
++    readonly chatModelPolicy?: PiChatModelPolicy | undefined;
+   } = {},
+ ): RuntimeModelProviderConverter<PiModelProviderConfig> {
+   return {
+@@ -150,7 +151,13 @@
+         if (!SUPPORTED_APIS.has(api)) return [];
+         const piModel = resolvePiModel(
+           provider,
+-          toPiProviderModel(model, options.agentContextWindow),
++          toPiProviderModel(
++            model,
++            options.agentContextWindow,
++            api === "openai-completions"
++              ? options.chatModelPolicy?.configureModel(provider.id, model)
++              : undefined,
++          ),
+         );
+         const levels = supportedDeclaredThinkingLevels(piModel, model.thinking);
+         return [
+@@ -187,7 +194,15 @@
+           (model): model is GenerationModelDefinition =>
+             model.kind === "generation" && SUPPORTED_APIS.has(model.api ?? provider.api),
+         )
+-        .map((model) => toPiProviderModel(model, options.agentContextWindow));
++        .map((model) =>
++          toPiProviderModel(
++            model,
++            options.agentContextWindow,
++            (model.api ?? provider.api) === "openai-completions"
++              ? options.chatModelPolicy?.configureModel(provider.id, model)
++              : undefined,
++          ),
++        );
+       if (models.length === 0) {
+         throw new Error(
+           `No configured models are supported for provider "${provider.displayName}".`,
+@@ -214,6 +229,7 @@
+ function toPiProviderModel(
+   model: GenerationModelDefinition,
+   agentContextWindow: number | undefined,
++  hostPolicy?: Pick<PiProviderModelConfig, "compat" | "thinkingLevelMap"> | undefined,
+ ): PiProviderModelConfig {
+   return {
+     id: model.id,
+@@ -232,6 +248,7 @@
+       modelContextWindow: model.contextWindow,
+     }),
+     maxTokens: model.maxTokens,
++    ...hostPolicy,
+   };
+ }
+ 
+@@ -295,13 +312,17 @@
+     provider: provider.id,
+     baseUrl: model.baseUrl ?? provider.baseUrl,
+     reasoning: model.reasoning,
+-    ...(baseThinkingMap === undefined ? {} : { thinkingLevelMap: { ...baseThinkingMap } }),
++    ...((model.thinkingLevelMap ?? baseThinkingMap) === undefined
++      ? {}
++      : { thinkingLevelMap: { ...(model.thinkingLevelMap ?? baseThinkingMap) } }),
+     input: [...model.input],
+     cost: clonePiModelCost(model.cost),
+     contextWindow: model.contextWindow,
+     maxTokens: model.maxTokens,
+     ...(builtin?.headers === undefined ? {} : { headers: { ...builtin.headers } }),
+-    ...(compat === undefined ? {} : { compat }),
++    ...(compat === undefined && model.compat === undefined
++      ? {}
++      : { compat: { ...compat, ...model.compat } }),
+   } satisfies Model<Api>;
+   const thinkingLevelMap = applyDeclaredThinkingLevels(preliminary, model.thinking);
+   return {
+diff --git a/packages/runtime/pi/src/resources.ts b/packages/runtime/pi/src/resources.ts
+--- a/packages/runtime/pi/src/resources.ts
++++ b/packages/runtime/pi/src/resources.ts
+@@ -2,17 +2,39 @@
+   createSyntheticSourceInfo,
+   DefaultResourceLoader,
+   getAgentDir,
++  parseFrontmatter,
++  SettingsManager,
+ } from "@earendil-works/pi-coding-agent";
+ import type { Skill } from "@earendil-works/pi-coding-agent";
+ import type { Expert } from "@pragma/core";
++import { readFileSync } from "node:fs";
+ import { dirname } from "node:path";
++import type { CloudPiRuntimeAdapterOptions } from "./types.ts";
+ 
+ export function createResourceLoader(
+   agent: Expert,
+   cwd: string,
+   systemPrompt: string,
++  policy?: CloudPiRuntimeAdapterOptions["resourcePolicy"],
+ ): DefaultResourceLoader {
+-  const skills = createPiSkills(agent);
++  const skills = createPiSkills(agent, policy?.explicitOnly ?? false);
++
++  if (policy?.explicitOnly) {
++    return new DefaultResourceLoader({
++      cwd,
++      agentDir: policy.agentDir,
++      settingsManager: SettingsManager.inMemory(),
++      noExtensions: true,
++      noSkills: true,
++      noPromptTemplates: true,
++      noThemes: true,
++      noContextFiles: true,
++      systemPrompt,
++      appendSystemPrompt: [],
++      appendSystemPromptOverride: () => [],
++      skillsOverride: () => ({ skills, diagnostics: [] }),
++    });
++  }
+ 
+   return new DefaultResourceLoader({
+     cwd,
+@@ -25,7 +47,7 @@
+   });
+ }
+ 
+-function createPiSkills(agent: Expert): Skill[] {
++function createPiSkills(agent: Expert, explicitOnly: boolean): Skill[] {
+   return (agent.skills?.skills ?? [])
+     .filter((skill) => skill.path !== undefined)
+     .map((skill) => ({
+@@ -37,6 +59,10 @@
+         source: skill.type,
+         baseDir: skill.baseDir ?? dirname(skill.path as string),
+       }),
+-      disableModelInvocation: false,
++      disableModelInvocation: explicitOnly
++        ? parseFrontmatter(readFileSync(skill.path as string, "utf8")).frontmatter[
++            "disable-model-invocation"
++          ] === true
++        : false,
+     }));
+ }
+diff --git a/packages/runtime/pi/src/session-events.ts b/packages/runtime/pi/src/session-events.ts
+--- a/packages/runtime/pi/src/session-events.ts
++++ b/packages/runtime/pi/src/session-events.ts
+@@ -138,7 +138,7 @@
+       readonly type: "completed";
+       readonly toolCallId: string;
+       readonly toolName: string;
+-      readonly result: unknown;
++      readonly result: Extract<AgentSessionEvent, { type: "tool_execution_end" }>["result"];
+       readonly isError: boolean;
+     };
+ 
+diff --git a/packages/runtime/pi/src/session.ts b/packages/runtime/pi/src/session.ts
+--- a/packages/runtime/pi/src/session.ts
++++ b/packages/runtime/pi/src/session.ts
+@@ -51,7 +51,7 @@
+ import { convertPiAgentMessage, convertPiAgentMessages } from "./session-messages.ts";
+ import { createToolStreamEvents } from "./stream.ts";
+ import { resolvePiThinkingLevel, resolveRequiredRuntimeModel } from "./models.ts";
+-import type { PiRuntimeStreamState } from "./types.ts";
++import type { PiChatModelPolicy, PiRuntimeStreamState } from "./types.ts";
+ 
+ export interface PiNativeSession {
+   readonly agent: Expert;
+@@ -129,6 +129,7 @@
+ export async function startPiTurn(
+   nativeSession: PiNativeSession,
+   turn: RuntimeTurnContext<PiNativeEvent>,
++  chatModelPolicy?: PiChatModelPolicy | undefined,
+ ): Promise<RuntimeTurnResult> {
+   nativeSession.streamState.runId = turn.runId;
+   nativeSession.streamState.source = turn.source;
+@@ -190,7 +191,16 @@
+     }
+   });
+ 
++  let restoreRequestHook: (() => void) | undefined;
++  let restoreTools: (() => void) | undefined;
+   try {
++    // The existing output retry only edits the answer. It must not repeat
++    // delegation or side effects from the accepted task's first attempt.
++    if (turn.isRetry && turn.output?.meta()?.contentMediaType === "text/plain") {
++      const activeTools = nativeSession.session.getActiveToolNames();
++      nativeSession.session.setActiveToolsByName([]);
++      restoreTools = () => nativeSession.session.setActiveToolsByName(activeTools);
++    }
+     const submissionModel = turn.modelSelection?.model ?? nativeSession.models.defaultModel;
+     await applySubmissionModel(
+       nativeSession.session,
+@@ -200,6 +210,50 @@
+     const thinkingLevel = resolvePiThinkingLevel(turn.modelSelection?.thinkingLevel);
+     if (thinkingLevel !== undefined) {
+       nativeSession.session.setThinkingLevel(thinkingLevel);
++    }
++    if (chatModelPolicy !== undefined) {
++      const agent = nativeSession.session.agent;
++      const previous = agent.streamFunction;
++      // PI's native summaries use the same stream function but do not pass
++      // Agent.onPayload. Apply the existing Host policy at this shared request
++      // boundary so internal compaction cannot retain a previous thinking level.
++      agent.streamFunction = (model, context, options) => {
++        return previous(model, context, {
++          ...options,
++          onPayload: async (payload, requestModel) => {
++            const prepared = await options?.onPayload?.(payload, requestModel);
++            const base = prepared === undefined ? payload : prepared;
++            if (requestModel.api !== "openai-completions") return base;
++            // The Host receives the requested level, not PI's silently clamped one.
++            // Empty controls follow the gateway default even after an explicit turn.
++            const fields = await chatModelPolicy.requestFields(
++              { providerId: requestModel.provider, modelId: requestModel.id },
++              turn.modelSelection?.thinkingLevel,
++              base as Record<string, unknown>,
++            );
++            const request = { ...(base as Record<string, unknown>) };
++            delete request["thinking"];
++            delete request["reasoning_effort"];
++            const { max_tokens: outputCap, ...controls } = fields;
++            if (Object.hasOwn(fields, "max_tokens")) {
++              const budgetKey = Object.hasOwn(request, "max_completion_tokens")
++                ? "max_completion_tokens" : "max_tokens";
++              delete request["max_tokens"];
++              delete request["max_completion_tokens"];
++              // Compaction supplies its own purpose-specific cap. Only remove
++              // the SDK metadata default, never an explicit caller allowance.
++              const callerCap = options?.maxTokens;
++              const effectiveCap = callerCap == null ? outputCap
++                : Math.min(callerCap, outputCap ?? Infinity);
++              if (effectiveCap != null) request[budgetKey] = effectiveCap;
++            }
++            return { ...request, ...controls };
++          },
++        });
++      };
++      restoreRequestHook = () => {
++        agent.streamFunction = previous;
++      };
+     }
+     await compactPiContextBeforePrompt(nativeSession);
+     const images = nativeSession.session.model?.input.includes("image")
+@@ -218,6 +272,10 @@
+   } finally {
+     const incompleteCompactionId = nativeSession.pendingCompactionOperationId;
+     try {
++      // Cancellation may still be draining an already-started tool. Keep the
++      // original event subscription until that bounded native cleanup settles.
++      // Do not await the prompt itself, which a failed provider may never finish.
++      if (turn.signal.aborted) await nativeSession.cancellationPromise;
+       if (incompleteCompactionId !== undefined) {
+         const trigger = nativeSession.pendingCompactionTrigger ?? "unknown";
+         nativeSession.pendingCompactionOperationId = undefined;
+@@ -238,6 +296,8 @@
+         });
+       }
+     } finally {
++      restoreTools?.();
++      restoreRequestHook?.();
+       unsubscribe();
+       nativeSession.streamState.runId = undefined;
+       nativeSession.streamState.source = undefined;
+diff --git a/packages/runtime/pi/src/stream.ts b/packages/runtime/pi/src/stream.ts
+--- a/packages/runtime/pi/src/stream.ts
++++ b/packages/runtime/pi/src/stream.ts
+@@ -1,4 +1,5 @@
+ import type { RuntimeStreamEvent, RuntimeStreamEventInput } from "@pragma/core";
++import { AgentToolResultMessageSchema } from "@pragma/shared";
+ 
+ import type { PiToolExecutionEvent } from "./session-events.ts";
+ 
+@@ -61,6 +62,14 @@
+   }
+ 
+   const outputText = stringifyToolOutput(options.toolEvent.result);
++  const result = AgentToolResultMessageSchema.parse({
++    ...options.toolEvent.result,
++    role: "toolResult",
++    toolCallId: options.toolEvent.toolCallId,
++    toolName: options.toolEvent.toolName,
++    isError: options.toolEvent.isError,
++    timestamp: Date.now(),
++  });
+ 
+   return [
+     {
+@@ -73,13 +82,15 @@
+             toolCallId: options.toolEvent.toolCallId,
+             toolName: options.toolEvent.toolName,
+             kind,
+-            message: outputText ?? "Tool execution failed",
++            message: outputText || "Tool execution failed",
++            result,
+           }
+         : {
+             toolCallId: options.toolEvent.toolCallId,
+             toolName: options.toolEvent.toolName,
+             kind,
+             outputPreview: options.toolEvent.result,
++            result,
+           },
+     },
+   ];
+diff --git a/packages/runtime/pi/src/tools.ts b/packages/runtime/pi/src/tools.ts
+--- a/packages/runtime/pi/src/tools.ts
++++ b/packages/runtime/pi/src/tools.ts
+@@ -1,4 +1,4 @@
+-import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
++import type { AgentSession, ToolDefinition } from "@earendil-works/pi-coding-agent";
+ import {
+   executeExecutionTool,
+   resolveExecutionTools,
+@@ -14,6 +14,21 @@
+ 
+ import { normalizeInputSchema } from "./tool-schema.ts";
+ import type { PiRuntimeStreamState } from "./types.ts";
++
++/** PI 0.87 treats a returned result as successful unless afterToolCall says
++ * otherwise. Preserve Core's explicit failure without throwing away its content
++ * or partial effects, and keep PI's extension/image-normalization hook. */
++export function installPiToolResultHook(
++  agent: Pick<AgentSession["agent"], "afterToolCall">,
++): void {
++  const previous = agent.afterToolCall;
++  agent.afterToolCall = async (context) => {
++    const isError = context.isError ||
++      ("isError" in context.result && context.result.isError === true);
++    const result = await previous?.({ ...context, isError });
++    return { ...result, isError: result?.isError ?? isError };
++  };
++}
+ 
+ export function createResolvedPiTools(options: {
+   readonly agent: Expert;
+diff --git a/packages/runtime/pi/src/types.ts b/packages/runtime/pi/src/types.ts
+--- a/packages/runtime/pi/src/types.ts
++++ b/packages/runtime/pi/src/types.ts
+@@ -8,9 +8,27 @@
+   McpToolRegistryPool,
+   ModelProviderRegistry,
+   RuntimeTokenCounter,
++  RuntimeModelRef,
+ } from "@pragma/core";
+ import type { Api, Model } from "@earendil-works/pi-ai";
+-import type { ModelThinkingCapability } from "@pragma/shared";
++import type { GenerationModelDefinition, ModelThinkingCapability } from "@pragma/shared";
++
++/** Host request-policy ports, not another model catalog or credential store. */
++export interface PiChatModelPolicy {
++  configureModel(
++    providerId: string,
++    model: GenerationModelDefinition,
++  ): Pick<PiProviderModelConfig, "compat" | "thinkingLevelMap">;
++  requestFields(
++    model: RuntimeModelRef,
++    thinkingLevel: string | undefined,
++    request: Readonly<Record<string, unknown>>,
++  ): Promise<{
++    readonly thinking?: unknown;
++    readonly reasoning_effort?: unknown;
++    readonly max_tokens?: number | null;
++  }>;
++}
+ 
+ export interface PiProviderModelConfig {
+   readonly id: string;
+@@ -44,6 +62,8 @@
+ export type PiRuntimePermissionMode = "request-approval" | "auto-approve" | "full-access";
+ 
+ export interface CloudPiRuntimeAdapterOptions {
++  readonly resourcePolicy?: { readonly explicitOnly: true; readonly agentDir: string } | undefined;
++  readonly chatModelPolicy?: PiChatModelPolicy | undefined;
+   readonly permissionMode?: PiRuntimePermissionMode | undefined;
+   readonly descriptor?: RuntimeDriverDescriptorOverride | undefined;
+   /** The host-provided environment selected by the local Runtime's environment policy. */
+diff --git a/packages/runtime/pi/test/explicit-resources.test.ts b/packages/runtime/pi/test/explicit-resources.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/runtime/pi/test/explicit-resources.test.ts
+@@ -0,0 +1,151 @@
++import { formatSkillsForPrompt } from "@earendil-works/pi-coding-agent";
++import { defineExpert } from "@pragma/core";
++import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { dirname, join } from "node:path";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++
++const fixture = vi.hoisted(() => ({ agentDir: "" }));
++vi.mock("@earendil-works/pi-coding-agent", async (importOriginal) => {
++  const actual = await importOriginal<typeof import("@earendil-works/pi-coding-agent")>();
++  return { ...actual, getAgentDir: () => fixture.agentDir };
++});
++
++import { createResourceLoader } from "../src/resources.ts";
++
++describe("explicit host resource selection", () => {
++  let root: string;
++  let workspace: string;
++  let selectedPath: string;
++  let explicitPath: string;
++
++  async function put(path: string, content: string): Promise<void> {
++    await mkdir(dirname(path), { recursive: true });
++    await writeFile(path, content);
++  }
++
++  beforeEach(async () => {
++    root = await mkdtemp(join(tmpdir(), "yunbao-pi-resources-"));
++    workspace = join(root, "workspace");
++    fixture.agentDir = join(root, "agent-config");
++    selectedPath = join(root, "selected", "ordinary", "SKILL.md");
++    explicitPath = join(root, "selected", "explicit-only", "SKILL.md");
++    await mkdir(workspace, { recursive: true });
++    await put(
++      selectedPath,
++      "---\nname: ordinary\ndescription: Selected method.\n---\nPerform the selected method.\n",
++    );
++    await put(
++      explicitPath,
++      "---\nname: explicit-only\ndescription: Only on explicit invocation.\ndisable-model-invocation: true\n---\nRun only when the user invokes this method.\n",
++    );
++    await put(
++      join(fixture.agentDir, "skills", "not-selected", "SKILL.md"),
++      "---\nname: not-selected\ndescription: Not part of the accepted task.\n---\nNever import this fixture into the task.\n",
++    );
++    await put(join(fixture.agentDir, "SYSTEM.md"), "UNSELECTED SYSTEM");
++    await put(join(fixture.agentDir, "APPEND_SYSTEM.md"), "UNSELECTED APPEND");
++    await put(join(fixture.agentDir, "prompts", "not-selected.md"), "UNSELECTED PROMPT");
++    await put(join(workspace, "AGENTS.md"), "UNSELECTED CONTEXT");
++    await put(
++      join(fixture.agentDir, "extensions", "not-selected.ts"),
++      "export default function () { globalThis.__yunbaoUnselectedExtension = true; }\n",
++    );
++    delete (globalThis as Record<string, unknown>)["__yunbaoUnselectedExtension"];
++  });
++
++  afterEach(async () => {
++    delete (globalThis as Record<string, unknown>)["__yunbaoUnselectedExtension"];
++    await rm(root, { recursive: true, force: true });
++  });
++
++  async function expert() {
++    return defineExpert({
++      id: "yunbao-resource-proof",
++      name: "Resource proof",
++      description: "Isolated test, no provider call.",
++      tags: [],
++      scope: "test",
++      workspace,
++      pragmaHome: root,
++      skills: {
++        skills: [
++          { type: "local", name: "ordinary", description: "Selected method.", path: selectedPath },
++          {
++            type: "local",
++            name: "explicit-only",
++            description: "Only on explicit invocation.",
++            path: explicitPath,
++          },
++        ],
++      },
++    });
++  }
++
++  it("keeps upstream discovery unchanged unless the host opts into an explicit boundary", async () => {
++    const loader = createResourceLoader(await expert(), workspace, "ACCEPTED ROLE");
++    await loader.reload();
++    expect(loader.getSkills().skills.map((skill) => skill.name)).toContain("not-selected");
++    expect(loader.getSystemPrompt()).toBe("UNSELECTED SYSTEM");
++    expect(loader.getAppendSystemPrompt()).toContain("UNSELECTED APPEND");
++  });
++
++  it("loads only accepted methods and executes no discovered extension", async () => {
++    const loader = createResourceLoader(await expert(), workspace, "ACCEPTED ROLE", {
++      explicitOnly: true,
++      agentDir: fixture.agentDir,
++    });
++    await loader.reload();
++    expect(loader.getSkills().skills.map((skill) => skill.name)).toEqual([
++      "ordinary",
++      "explicit-only",
++    ]);
++    expect(loader.getExtensions().extensions).toEqual([]);
++    expect(loader.getPrompts().prompts).toEqual([]);
++    expect(loader.getThemes().themes).toEqual([]);
++    expect(loader.getAgentsFiles().agentsFiles).toEqual([]);
++    expect(loader.getSystemPrompt()).toBe("ACCEPTED ROLE");
++    expect(loader.getAppendSystemPrompt()).toEqual([]);
++    expect((globalThis as Record<string, unknown>)["__yunbaoUnselectedExtension"]).toBeUndefined();
++  });
++
++  it("retains explicit invocation metadata without advertising it to the model", async () => {
++    const loader = createResourceLoader(await expert(), workspace, "ACCEPTED ROLE", {
++      explicitOnly: true,
++      agentDir: fixture.agentDir,
++    });
++    await loader.reload();
++    const skills = loader.getSkills().skills;
++    expect(skills.find((skill) => skill.name === "explicit-only")?.disableModelInvocation).toBe(
++      true,
++    );
++    expect(formatSkillsForPrompt(skills)).toContain("<name>ordinary</name>");
++    expect(formatSkillsForPrompt(skills)).not.toContain("<name>explicit-only</name>");
++    expect(skills.find((skill) => skill.name === "explicit-only")?.filePath).toBe(explicitPath);
++  });
++
++  it("reloads without duplicating accepted role or separately rediscovering project rules", async () => {
++    const prompt = "ACCEPTED ROLE\nHOST PROVIDED PROJECT RULES";
++    const loader = createResourceLoader(await expert(), workspace, prompt, {
++      explicitOnly: true,
++      agentDir: fixture.agentDir,
++    });
++    await loader.reload();
++    await loader.reload();
++    expect(loader.getSystemPrompt()).toBe(prompt);
++    expect(loader.getAppendSystemPrompt()).toEqual([]);
++    expect(loader.getAgentsFiles().agentsFiles).toEqual([]);
++    expect(loader.getSkills().skills).toHaveLength(2);
++  });
++
++  it("fails a missing accepted method rather than silently widening discovery", async () => {
++    await rm(explicitPath);
++    const accepted = await expert();
++    expect(() =>
++      createResourceLoader(accepted, workspace, "ACCEPTED ROLE", {
++        explicitOnly: true,
++        agentDir: fixture.agentDir,
++      }),
++    ).toThrow(/ENOENT/);
++  });
++});
+diff --git a/packages/runtime/pi/test/host-model-policy.test.ts b/packages/runtime/pi/test/host-model-policy.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/runtime/pi/test/host-model-policy.test.ts
+@@ -0,0 +1,285 @@
++import { execFileSync } from "node:child_process";
++import { mkdtemp, rm } from "node:fs/promises";
++import { createServer, type Server } from "node:http";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { afterEach, describe, expect, it } from "vitest";
++import {
++  createNoopLoggerProvider,
++  createPragma,
++  createStaticRuntimeResolver,
++  defineExpert,
++  type ExpertSession,
++  type ModelProviderDefinition,
++} from "@pragma/core";
++import type { ModelThinkingLevel } from "@pragma/shared";
++import { createPiRuntime } from "../src/index.ts";
++
++interface PolicyFixture {
++  id: string;
++  levels: ModelThinkingLevel[];
++  requests: Record<string, { fields?: Record<string, unknown>; error?: string }>;
++}
++
++// The probe requires an explicit existing Yunbao interpreter and owner path.
++// No configuration loader, network catalog or real credential is evaluated.
++const hasHostOwner = Boolean(
++  process.env.YUNBAO_POLICY_PYTHON &&
++  process.env.YUNBAO_POLICY_ROOT &&
++  process.env.YUNBAO_POLICY_FIXTURE,
++);
++const fixtures: PolicyFixture[] = hasHostOwner
++  ? JSON.parse(
++      execFileSync(
++        process.env.YUNBAO_POLICY_PYTHON!,
++        [process.env.YUNBAO_POLICY_FIXTURE!, process.env.YUNBAO_POLICY_ROOT!],
++        { encoding: "utf8" },
++      ),
++    )
++  : [];
++
++describe.skipIf(!hasHostOwner)("existing Yunbao controls to original PI HTTP wire", () => {
++  let root: string | undefined;
++  let server: Server | undefined;
++  let session: ExpertSession | undefined;
++  afterEach(async () => {
++    await session?.close();
++    session = undefined;
++    if (server?.listening) {
++      server.closeAllConnections();
++      await new Promise<void>((resolve, reject) =>
++        server!.close((error) => (error ? reject(error) : resolve())),
++      );
++    }
++    server = undefined;
++    if (root) await rm(root, { recursive: true, force: true });
++    root = undefined;
++  });
++
++  it.each(fixtures)(
++    "projects the actual Host levels, not PI's provider-wide guess: $id",
++    async (fixture) => {
++      const runtime = createPiRuntime({
++        modelProviders: {
++          listProviders: async () => [provider(fixture, "http://127.0.0.1:1/v1")],
++          resolveProvider: async () => {
++            throw new Error("Listing must not resolve credentials.");
++          },
++        },
++        chatModelPolicy: hostPolicy(fixture),
++      });
++      const [model] = await runtime.listModels!();
++      expect(model!.thinking?.supportedLevels.map((item) => item.value) ?? []).toEqual(
++        fixture.levels,
++      );
++    },
++  );
++
++  it("does not apply chat-completions policy to a different transport", async () => {
++    const config = {
++      ...provider(fixtures[0]!, "http://127.0.0.1:1/v1"),
++      api: "anthropic-messages" as const,
++    };
++    const runtime = createPiRuntime({
++      modelProviders: {
++        listProviders: async () => [config],
++        resolveProvider: async () => {
++          throw new Error("No credential lookup for listing.");
++        },
++      },
++      chatModelPolicy: {
++        configureModel() {
++          throw new Error("Chat policy crossed the transport boundary.");
++        },
++        requestFields: async () => {
++          throw new Error("No request for listing.");
++        },
++      },
++    });
++    await expect(runtime.listModels!()).resolves.toHaveLength(1);
++  });
++
++  it.each(fixtures)(
++    "sends only the existing policy fields, resets default, and rejects unsupported choices: $id",
++    async (fixture) => {
++      root = await mkdtemp(join(tmpdir(), "yunbao-pragma-model-policy-"));
++      const received: Record<string, unknown>[] = [];
++      server = createServer((req, res) => {
++        void (async () => {
++          let body = "";
++          for await (const chunk of req) body += String(chunk);
++          received.push(JSON.parse(body));
++          res.writeHead(200, { "Content-Type": "text/event-stream" });
++          res.end(
++            `data: ${JSON.stringify({
++              id: "controls",
++              object: "chat.completion.chunk",
++              model: fixture.id,
++              choices: [
++                {
++                  index: 0,
++                  delta: { role: "assistant", content: "CONTROLLED" },
++                  finish_reason: "stop",
++                },
++              ],
++            })}\n\ndata: [DONE]\n\n`,
++          );
++        })().catch((error: Error) => {
++          res.writeHead(500, { "Content-Type": "application/json" });
++          res.end(JSON.stringify({ error: { message: error.message } }));
++        });
++      });
++      await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
++      const address = server.address();
++      if (!address || typeof address === "string") throw new Error("No fixture port.");
++      const config = provider(fixture, `http://127.0.0.1:${address.port}/v1`);
++      const runtime = createPiRuntime({
++        resourcePolicy: { explicitOnly: true, agentDir: join(root, "config") },
++        agentContextWindow: 32_000,
++        modelProviders: {
++          listProviders: async () => [config],
++          resolveProvider: async () => ({
++            ...config,
++            apiKey: "fixture",
++            credentialFingerprint: "fixture",
++          }),
++        },
++        chatModelPolicy: hostPolicy(fixture),
++      });
++      const loggerProvider = createNoopLoggerProvider();
++      const expert = await defineExpert({
++        id: "model-policy",
++        name: "Model policy",
++        description: "Existing controls",
++        tags: [],
++        scope: "test",
++        workspace: root,
++        pragmaHome: root,
++        loggerProvider,
++        models: { default: { model: { providerId: config.id, modelId: fixture.id } } },
++        toolPolicy: { mode: "allow", allowedTools: [] },
++      });
++      const app = createPragma({
++        pragmaHome: root,
++        loggerProvider,
++        runtimes: createStaticRuntimeResolver({
++          runtimes: [runtime],
++          defaultRuntimeId: runtime.descriptor.id,
++        }),
++      });
++      session = await app.experts.createSession(expert);
++      const legacyLevels = fixture.id.startsWith("deepseek-v4") ? ["medium", "xhigh"] : [];
++      for (const level of [...fixture.levels, ...legacyLevels, "default"]) {
++        const turn = await session.prompt(`control ${level}`, {
++          requestId: `control-${level}`,
++          modelSelection: {
++            model: { providerId: config.id, modelId: fixture.id },
++            ...(level === "default" ? {} : { thinkingLevel: level }),
++          },
++        });
++        await expect(turn.result).resolves.toBe("CONTROLLED");
++        const sent = received.at(-1)!;
++        const fields = Object.fromEntries(
++          ["thinking", "reasoning_effort"].flatMap((key) =>
++            Object.hasOwn(sent, key) ? [[key, sent[key]]] : [],
++          ),
++        );
++        const { max_tokens: cap, ...expectedControls } = fixture.requests[level]!.fields!;
++        expect(fields).toEqual(expectedControls);
++        expect(sent.max_tokens ?? sent.max_completion_tokens).toBe(cap ?? undefined);
++        expect(["max_tokens", "max_completion_tokens"].filter(key => Object.hasOwn(sent, key)))
++          .toHaveLength(cap == null ? 0 : 1);
++        expect(sent.model).toBe(fixture.id);
++      }
++      for (const level of ["default", ...(fixture.levels.includes("max") ? ["max"] : [])]) {
++      const beforeCompaction = received.length;
++      const largeTurn = await session.prompt("Native compaction request: " + "context ".repeat(20_000), {
++        requestId: `native-compaction-${level}`,
++        modelSelection: { model: { providerId: config.id, modelId: fixture.id },
++          ...(level === "default" ? {} : { thinkingLevel: level }) },
++      });
++      await expect(largeTurn.result).resolves.toBe("CONTROLLED");
++      const compactedRequests = received.slice(beforeCompaction);
++      expect(compactedRequests.some((request) => JSON.stringify(request.messages).includes(
++        "You are a context summarization assistant."))).toBe(true);
++      for (const sent of compactedRequests) {
++        const fields = Object.fromEntries(["thinking", "reasoning_effort"].flatMap((key) =>
++          Object.hasOwn(sent, key) ? [[key, sent[key]]] : []));
++        const { max_tokens: cap, ...expectedControls } = fixture.requests[level]!.fields!;
++        expect(fields).toEqual(expectedControls);
++        // Native summaries have an explicit purpose-specific allowance.
++        // It is not the SDK metadata fallback removed from ordinary turns.
++        const isSummary = JSON.stringify(sent.messages).includes(
++          "You are a context summarization assistant.");
++        const expectedCap = isSummary ? Math.min(1_024, cap ?? Infinity) : cap;
++        expect(sent.max_tokens ?? sent.max_completion_tokens).toBe(expectedCap ?? undefined);
++        expect(["max_tokens", "max_completion_tokens"].filter(key => Object.hasOwn(sent, key)))
++          .toHaveLength(expectedCap == null ? 0 : 1);
++        expect(sent.model).toBe(fixture.id);
++      }
++      }
++      const forbidden = fixture.levels.includes("off") ? "minimal" : "off";
++      const requestCount = received.length;
++      const rejected = await session.prompt("do not silently clamp unsupported controls", {
++        requestId: "invalid-control",
++        modelSelection: {
++          model: { providerId: config.id, modelId: fixture.id },
++          thinkingLevel: forbidden,
++        },
++      });
++      await expect(rejected.result).rejects.toThrow(
++        /unsupported|does not support|不支持|Not a declared level/i,
++      );
++      expect(received).toHaveLength(requestCount);
++      expect((await rejected.getState()).status).toBe("failed");
++    },
++    30_000,
++  );
++});
++
++function provider(fixture: PolicyFixture, baseUrl: string): ModelProviderDefinition {
++  return {
++    id: `host-${fixture.id}`,
++    catalogId: fixture.id.startsWith("kimi") ? "moonshotai" : "deepseek",
++    displayName: "Existing Host model",
++    api: "openai-completions",
++    baseUrl,
++    models: [
++      {
++        kind: "generation",
++        id: fixture.id,
++        name: fixture.id,
++        reasoning: fixture.levels.length > 0,
++        thinking: { supportedLevels: fixture.levels },
++        input: ["text"],
++        contextWindow: 128_000,
++        maxTokens: 1_024,
++        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
++      },
++    ],
++  };
++}
++
++function hostPolicy(fixture: PolicyFixture) {
++  return {
++    configureModel(providerId: string, model: { id: string }) {
++      expect(providerId).toBe(`host-${fixture.id}`);
++      expect(model.id).toBe(fixture.id);
++      return {
++        compat: { supportsReasoningEffort: true, thinkingFormat: "openai" as const },
++        thinkingLevelMap: Object.fromEntries(
++          ["off", "minimal", "low", "medium", "high", "xhigh", "max"].map((level) => [
++            level,
++            fixture.levels.includes(level as ModelThinkingLevel) ? level : null,
++          ]),
++        ),
++      };
++    },
++    async requestFields(model: { providerId: string; modelId: string }, level: string | undefined) {
++      expect(model).toEqual({ providerId: `host-${fixture.id}`, modelId: fixture.id });
++      const policy = fixture.requests[level ?? "default"];
++      if (!policy || policy.error) throw new Error(policy?.error ?? "Not a declared level");
++      return policy.fields!;
++    },
++  };
++}
+diff --git a/packages/runtime/pi/test/session-events.test.ts b/packages/runtime/pi/test/session-events.test.ts
+--- a/packages/runtime/pi/test/session-events.test.ts
++++ b/packages/runtime/pi/test/session-events.test.ts
+@@ -23,7 +23,8 @@
+       },
+     });
+     expect(event).toMatchObject({ type: "tool.failed" });
+-    expect(JSON.stringify(event)).not.toContain("host-only-marker");
++    expect(event!.payload.message).not.toContain("host-only-marker");
++    expect(event!.payload.result.details).toEqual({ hostOnly: "host-only-marker" });
+     expect(event).toMatchObject({
+       payload: {
+         message: content.length === 0 ? "Tool execution failed" : JSON.stringify(content),
+diff --git a/packages/runtime/pi/test/startup-messages.test.ts b/packages/runtime/pi/test/startup-messages.test.ts
+--- a/packages/runtime/pi/test/startup-messages.test.ts
++++ b/packages/runtime/pi/test/startup-messages.test.ts
+@@ -5,6 +5,7 @@
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+ import { describe, expect, it, vi } from "vitest";
++import { z } from "zod";
+ 
+ import {
+   cancelPiTurn,
+@@ -16,6 +17,24 @@
+ } from "../src/session.ts";
+ 
+ describe("PI startup messages", () => {
++  it.each([false, true])("limits text correction to the answer and restores tools on error=%s", async (fail) => {
++    const native = createNativeSession();
++    let activeTools = ["delegate_expert", "read_skill"];
++    native.session.getActiveToolNames = vi.fn(() => activeTools);
++    native.session.setActiveToolsByName = vi.fn((names) => { activeTools = names; });
++    const original = native.session.prompt;
++    native.session.prompt = vi.fn(async (...args) => {
++      expect(activeTools).toEqual([]);
++      if (fail) throw new Error("correction failed");
++      return original.apply(native.session, args);
++    });
++    const turn = { ...createTurn([]), attempt: 2, isRetry: true,
++      output: z.string().meta({ contentMediaType: "text/plain", maxLength: 180 }) };
++    if (fail) await expect(startPiTurn(native, turn)).rejects.toThrow("correction failed");
++    else await startPiTurn(native, turn);
++    expect(activeTools).toEqual(["delegate_expert", "read_skill"]);
++  });
++
+   it("consumes mounted startup messages once without mutating native history", () => {
+     const native = createNativeSession();
+ 
+@@ -240,7 +259,45 @@
+     }
+   });
+ 
+-  it("settles an aborted turn without waiting for the native prompt", async () => {
++  it("retains tool settlement events while the existing cancellation is draining", async () => {
++    const native = createNativeSession();
++    const controller = new AbortController();
++    const unsubscribe = vi.fn();
++    let publish: Parameters<AgentSession["subscribe"]>[0] | undefined;
++    vi.mocked(native.session.subscribe).mockImplementation(listener => {
++      publish = listener;
++      return unsubscribe;
++    });
++    let finish!: () => void;
++    Object.assign(native.session, {
++      prompt: vi.fn(() => new Promise<void>(() => undefined)),
++      abort: vi.fn(() => new Promise<void>(resolve => { finish = resolve; })),
++      dispose: vi.fn(),
++    });
++    const turn = { ...createTurn([]), signal: controller.signal };
++    const running = startPiTurn(native, turn);
++    const stopped = expect(running).rejects.toThrow("stop");
++    await vi.waitFor(() => expect(native.session.prompt).toHaveBeenCalledOnce());
++    controller.abort(new Error("stop"));
++    const cancellation = cancelPiTurn(native);
++    await new Promise(resolve => setTimeout(resolve, 10));
++    const event = { type: "tool_execution_end" as const, toolCallId: "command",
++      toolName: "run_command", isError: true,
++      result: { content: [{ type: "text" as const, text: "partial command output" }],
++        details: { filesChanged: ["actual.txt"] } } };
++    try {
++      expect(unsubscribe).not.toHaveBeenCalled();
++      publish?.(event);
++      expect(turn.stream.writeNative).toHaveBeenCalledWith({ event });
++    } finally {
++      finish();
++      await cancellation;
++      await stopped;
++    }
++    expect(unsubscribe).toHaveBeenCalledOnce();
++  });
++
++  it.each([false, true])("settles an aborted turn without waiting for the native prompt: text correction=%s", async (correction) => {
+     const native = createNativeSession();
+     const controller = new AbortController();
+     const abort = vi.fn(async () => undefined);
+@@ -248,8 +305,12 @@
+       prompt: vi.fn(() => new Promise<void>(() => undefined)),
+       abort,
+       dispose: vi.fn(),
+-    });
+-    const turn = { ...createTurn([]), signal: controller.signal };
++      getActiveToolNames: vi.fn(() => ["read_skill"]),
++      setActiveToolsByName: vi.fn(),
++    });
++    const turn = { ...createTurn([]), signal: controller.signal,
++      ...(correction ? { isRetry: true, attempt: 2,
++        output: z.string().meta({ contentMediaType: "text/plain", maxLength: 180 }) } : {}) };
+ 
+     const result = startPiTurn(native, turn);
+     controller.abort(new Error("stop"));
+@@ -257,6 +318,7 @@
+     await expect(result).rejects.toThrow("stop");
+     await cancelPiTurn(native);
+     expect(abort).toHaveBeenCalledOnce();
++    if (correction) expect(native.session.setActiveToolsByName).toHaveBeenLastCalledWith(["read_skill"]);
+   });
+ });
+ 
+diff --git a/packages/runtime/pi/test/team-wire.test.ts b/packages/runtime/pi/test/team-wire.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/runtime/pi/test/team-wire.test.ts
+@@ -0,0 +1,635 @@
++import { createSqliteExecutionStore } from "../../../local-host/src/execution/sqlite-execution-store.ts";
++import { execFile } from "node:child_process";
++import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
++import { createServer, type Server, type ServerResponse } from "node:http";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { promisify } from "node:util";
++import { afterEach, describe, expect, it } from "vitest";
++import {
++  createNoopLoggerProvider,
++  createPragma,
++  createTextToolResult,
++  createStaticRuntimeResolver,
++  defineExpert,
++  defineExpertTeam,
++  type ModelProviderDefinition,
++  type ExpertSession,
++  type ExpertAgentManagedTool,
++  type ExpertAgentToolCallResult,
++} from "@pragma/core";
++import { createPiRuntime } from "../src/index.ts";
++
++interface WireMessage {
++  role: string;
++  content?: string | { type: string; text?: string }[];
++}
++interface WireRequest {
++  model: string;
++  messages: WireMessage[];
++  tools?: { function: { name: string } }[];
++}
++interface WireReply {
++  content?: string;
++  call?: { name: string; args: Record<string, unknown> };
++}
++
++function messageText(message: WireMessage): string {
++  return typeof message.content === "string"
++    ? message.content
++    : (message.content ?? [])
++        .filter((part) => part.type === "text")
++        .map((part) => part.text ?? "")
++        .join("\n");
++}
++
++/** Scripted HTTP responses, but the original PI loop, Team tools and files are real. */
++function reply(res: ServerResponse, model: string, value: WireReply): void {
++  res.writeHead(200, { "Content-Type": "text/event-stream" });
++  const frame = (delta: unknown, finish_reason: string | null) =>
++    res.write(
++      `data: ${JSON.stringify({
++        id: "test-completion",
++        object: "chat.completion.chunk",
++        model,
++        choices: [{ index: 0, delta, finish_reason }],
++      })}\n\n`,
++    );
++  frame({ role: "assistant" }, null);
++  if (value.call) {
++    frame(
++      {
++        tool_calls: [
++          {
++            index: 0,
++            id: `call-${value.call.name}`,
++            type: "function",
++            function: { name: value.call.name, arguments: JSON.stringify(value.call.args) },
++          },
++        ],
++      },
++      null,
++    );
++    frame({}, "tool_calls");
++  } else {
++    frame({ content: value.content }, null);
++    frame({}, "stop");
++  }
++  res.write(
++    `data: ${JSON.stringify({
++      id: "test-completion",
++      model,
++      choices: [],
++      usage: { prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 },
++    })}\n\n`,
++  );
++  res.end("data: [DONE]\n\n");
++}
++
++describe("Yunbao isolated Team to original PI wire", () => {
++  const fixture: { root?: string; server?: Server; session?: ExpertSession; store?: ReturnType<typeof createSqliteExecutionStore> } = {};
++  afterEach(async () => {
++    try {
++      await fixture.session?.close();
++    } finally {
++      if (fixture.server?.listening) {
++        fixture.server.closeAllConnections();
++        await new Promise<void>((resolve, reject) =>
++          fixture.server!.close((error) => (error ? reject(error) : resolve())),
++        );
++      }
++      await fixture.store?.close();
++      delete fixture.store;
++      if (fixture.root) await rm(fixture.root, { recursive: true, force: true });
++      delete fixture.root;
++      delete fixture.server;
++      delete fixture.session;
++    }
++  });
++  it("uses separate roles/models, delegates and verifies evidence, resumes and stops during a tool without repeating successful work", async () => {
++    const root = await mkdtemp(join(tmpdir(), "yunbao-pragma-team-wire-"));
++    fixture.root = root;
++    const workspace = join(root, "workspace");
++    const agentDir = join(root, "agent-config");
++    const artifact = join(workspace, "proof.mjs");
++    const selectedPath = join(root, "method", "SKILL.md");
++    const explicitPath = join(root, "explicit-method", "SKILL.md");
++    const requests: WireRequest[] = [];
++    const serverErrors: Error[] = [];
++    let writes = 0;
++    let methodReads = 0;
++    let cancelObserved = false;
++    let markBlocked!: () => void;
++    const blocked = new Promise<void>((resolve) => {
++      markBlocked = resolve;
++    });
++    await mkdir(workspace, { recursive: true });
++    await mkdir(agentDir, { recursive: true });
++    await mkdir(join(root, "method"), { recursive: true });
++    await mkdir(join(root, "explicit-method"), { recursive: true });
++    await writeFile(
++      selectedPath,
++      "---\nname: fixture-method\ndescription: Write and verify the scoped artifact.\n---\nKeep evidence.\n",
++    );
++    await writeFile(
++      explicitPath,
++      "---\nname: fixture-explicit-only\ndescription: A manually invoked method.\ndisable-model-invocation: true\n---\nOnly when explicitly requested.\n",
++    );
++    await writeFile(join(agentDir, "SYSTEM.md"), "UNSELECTED PRIVATE PROMPT");
++    const server = createServer((req, res) => {
++      void (async () => {
++        let body = "";
++        for await (const chunk of req) body += String(chunk);
++        const request = JSON.parse(body) as WireRequest;
++        requests.push(request);
++        const userIndex = request.messages.findLastIndex((message) => message.role === "user");
++        const input = messageText(request.messages[userIndex]!);
++        const tools = request.messages
++          .slice(userIndex + 1)
++          .filter((message) => message.role === "tool");
++        if (request.model === "lead-model") {
++          if (input.includes("continue proof")) {
++            reply(res, request.model, { content: "RESUMED_WITH_EVIDENCE" });
++          } else if (tools.length === 0) {
++            reply(res, request.model, {
++              call: {
++                name: "spawn_expert",
++                args: {
++                  expertId: "builder",
++                  task: input.includes("stop proof")
++                    ? "WAIT_FOR_CANCEL"
++                    : "Write and verify the scoped artifact.",
++                },
++              },
++            });
++          } else if (tools.length === 1) {
++            const invocationId = messageText(tools[0]!).match(
++              /"invocationId"\s*:\s*"([^"]+)"/,
++            )?.[1];
++            if (!invocationId)
++              throw new Error(`Missing exact child invocation receipt: ${tools[0]!.content}`);
++            reply(res, request.model, {
++              call: {
++                name: "wait_experts",
++                args: { invocationIds: [invocationId], timeoutMs: 30_000 },
++              },
++            });
++          } else {
++            reply(res, request.model, { content: "TEAM_PROOF_COMPLETE" });
++          }
++        } else if (request.model === "builder-model") {
++          reply(
++            res,
++            request.model,
++            tools.length === 0
++              ? {
++                  call: {
++                    name: input.includes("WAIT_FOR_CANCEL") ? "block_evidence" : "read",
++                    args: input.includes("WAIT_FOR_CANCEL") ? {} : { path: selectedPath },
++                  },
++                }
++              : tools.length === 1 && !input.includes("WAIT_FOR_CANCEL")
++                ? { call: { name: "write_evidence", args: {} } }
++                : { content: "ARTIFACT_VERIFIED" },
++          );
++        } else throw new Error(`Unexpected model: ${request.model}`);
++      })().catch((error: Error) => {
++        serverErrors.push(error);
++        res.writeHead(500, { "Content-Type": "application/json" });
++        res.end(JSON.stringify({ error: { message: error.message, type: "fixture_error" } }));
++      });
++    });
++    fixture.server = server;
++    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
++    const address = server.address();
++    if (!address || typeof address === "string") throw new Error("Missing fixture server port.");
++    const provider: ModelProviderDefinition = {
++      id: "wire-fixture",
++      catalogId: "custom-openai",
++      displayName: "Local scripted fixture",
++      api: "openai-completions",
++      baseUrl: `http://127.0.0.1:${address.port}/v1`,
++      models: ["lead-model", "builder-model"].map((id) => ({
++        kind: "generation",
++        id,
++        name: id,
++        reasoning: false,
++        input: ["text"],
++        contextWindow: 128_000,
++        maxTokens: 1_024,
++        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
++      })),
++    };
++    const makeRuntime = () =>
++      createPiRuntime({
++        resourcePolicy: { explicitOnly: true, agentDir },
++        modelProviders: {
++          listProviders: async () => [provider],
++          resolveProvider: async (id) => {
++            if (id !== provider.id) throw new Error(`Unregistered test provider: ${id}`);
++            return {
++              ...provider,
++              apiKey: "fixture-not-a-secret",
++              credentialFingerprint: "fixture",
++            };
++          },
++        },
++      });
++    const runtime = makeRuntime();
++    const loggerProvider = createNoopLoggerProvider();
++    const common = {
++      description: "Wire proof",
++      tags: [],
++      scope: "test",
++      workspace,
++      pragmaHome: root,
++      loggerProvider,
++    };
++    const writeEvidence: ExpertAgentManagedTool<string, ExpertAgentToolCallResult> = {
++      name: "write_evidence",
++      description: "Write one scoped JS artifact and return actual syntax-check evidence.",
++      inputSchema: { type: "object", properties: {}, additionalProperties: false },
++      call: async () => {
++        writes += 1;
++        await writeFile(artifact, "export const evidence = 'verified';\n");
++        const result = await promisify(execFile)(process.execPath, ["--check", artifact]);
++        return createTextToolResult(JSON.stringify({
++            artifact,
++            command: "node --check proof.mjs",
++            exitCode: 0,
++            stdout: result.stdout,
++            stderr: result.stderr,
++          }));
++      },
++    };
++    const blockEvidence: ExpertAgentManagedTool<string, ExpertAgentToolCallResult> = {
++      name: "block_evidence",
++      description: "Wait until the exact SDK tool signal is cancelled.",
++      inputSchema: { type: "object", properties: {}, additionalProperties: false },
++      call: async (_args, signal) => {
++        if (!signal) throw new Error("PI did not supply the tool cancellation signal.");
++        markBlocked();
++        return new Promise<ExpertAgentToolCallResult>((_resolve, reject) => {
++          signal.addEventListener(
++            "abort",
++            () => {
++              cancelObserved = true;
++              reject(signal.reason);
++            },
++            { once: true },
++          );
++        });
++      },
++    };
++    const readMethod: ExpertAgentManagedTool<string, ExpertAgentToolCallResult> = {
++      name: "read",
++      description: "Read the exact Host-accepted method, not arbitrary local files.",
++      inputSchema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
++      call: async (args) => {
++        if ((args as { path: string }).path !== selectedPath)
++          throw new Error("Method was not accepted.");
++        methodReads += 1;
++        return createTextToolResult(await readFile(selectedPath, "utf8"));
++      },
++    };
++    const lead = await defineExpert({
++      ...common,
++      id: "lead",
++      name: "Lead",
++      instructions: "ROLE_LEAD",
++      models: { default: { model: { providerId: provider.id, modelId: "lead-model" } } },
++    });
++    const builder = await defineExpert({
++      ...common,
++      id: "builder",
++      name: "Builder",
++      instructions: "ROLE_BUILDER",
++      models: { default: { model: { providerId: provider.id, modelId: "builder-model" } } },
++      tools: [writeEvidence, blockEvidence, readMethod],
++      skills: {
++        skills: [
++          {
++            type: "local",
++            name: "fixture-method",
++            description: "Write and verify the scoped artifact.",
++            path: selectedPath,
++          },
++          {
++            type: "local",
++            name: "fixture-explicit-only",
++            description: "A manually invoked method.",
++            path: explicitPath,
++          },
++        ],
++      },
++    });
++    const team = defineExpertTeam({
++      id: "yunbao-team-wire",
++      coordinator: lead,
++      members: [builder],
++      instructions: "TEAM_RULES_KEEP_EVIDENCE",
++      delegation: {},
++    });
++    const runtimes = createStaticRuntimeResolver({
++      runtimes: [runtime],
++      defaultRuntimeId: runtime.descriptor.id,
++    });
++    const app = createPragma({
++        executionStore: fixture.store ??= createSqliteExecutionStore({ pragmaHome: root }), pragmaHome: root, runtimes, loggerProvider });
++    const session = await app.experts.createSession(team);
++    fixture.session = session;
++    let resumed: Awaited<ReturnType<typeof app.experts.resumeSession>> | undefined;
++    try {
++      const first = await session.prompt("create proof", { requestId: "create-proof" });
++      await expect(first.result).resolves.toBe("TEAM_PROOF_COMPLETE");
++      expect((await first.getState()).status).toBe("succeeded");
++      expect(await readFile(artifact, "utf8")).toContain("verified");
++      expect(writes).toBe(1);
++      for (const request of requests) {
++        for (const builtin of ["bash", "write", "edit"]) {
++          expect(request.tools?.map((tool) => tool.function.name) ?? []).not.toContain(builtin);
++        }
++      }
++      const tree = await first.getTree();
++      expect(tree.children).toHaveLength(1);
++      const memberContextId = tree.children[0]!.invocation.contextId;
++      const state = await session.getState();
++      expect(state.contexts[memberContextId!]!.modelSelection?.model?.modelId).toBe(
++        "builder-model",
++      );
++      expect(requests.filter((request) => request.model === "lead-model")).toHaveLength(3);
++      expect(requests.filter((request) => request.model === "builder-model")).toHaveLength(3);
++      expect(methodReads).toBe(1);
++      expect(
++        JSON.stringify(
++          requests.filter((request) => request.model === "builder-model").at(-1)!.messages,
++        ),
++      ).toContain("Keep evidence.");
++      const leadPrompt = JSON.stringify(
++        requests.find((request) => request.model === "lead-model")!.messages,
++      );
++      const builderPrompt = JSON.stringify(
++        requests.find((request) => request.model === "builder-model")!.messages,
++      );
++      expect(leadPrompt).toContain("ROLE_LEAD");
++      expect(leadPrompt).not.toContain("You are an expert coding assistant operating inside pi");
++      expect(leadPrompt).not.toContain("Pi documentation (read only");
++      expect(leadPrompt).not.toContain("ROLE_BUILDER");
++      expect(builderPrompt).toContain("ROLE_BUILDER");
++      expect(builderPrompt).toContain("fixture-method");
++      expect(builderPrompt).not.toContain("fixture-explicit-only");
++      expect(builderPrompt).toContain("TEAM_RULES_KEEP_EVIDENCE");
++      expect(
++        requests.every(
++          (request) => !JSON.stringify(request.messages).includes("UNSELECTED PRIVATE PROMPT"),
++        ),
++      ).toBe(true);
++      await session.releaseAfterTerminal();
++      delete fixture.session;
++      const nextRuntime = makeRuntime();
++      const nextApp = createPragma({
++        executionStore: fixture.store ??= createSqliteExecutionStore({ pragmaHome: root }),
++        pragmaHome: root,
++        loggerProvider,
++        runtimes: createStaticRuntimeResolver({
++          runtimes: [nextRuntime],
++          defaultRuntimeId: nextRuntime.descriptor.id,
++        }),
++      });
++      resumed = await nextApp.experts.resumeSession(team, { sessionId: session.sessionId });
++      fixture.session = resumed;
++      const followup = await resumed.prompt("continue proof", { requestId: "continue-proof" });
++      await expect(followup.result).resolves.toBe("RESUMED_WITH_EVIDENCE");
++      expect(writes).toBe(1);
++      expect((await resumed.getState()).contexts[memberContextId!]).toBeDefined();
++      expect(JSON.stringify(requests.at(-1)!.messages)).toContain("TEAM_PROOF_COMPLETE");
++      const stopped = await resumed.prompt("stop proof", { requestId: "stop-proof" });
++      const cancelled = expect(stopped.result).rejects.toThrow("proof-stop");
++      await blocked;
++      const requestCountAtStop = requests.length;
++      await resumed.abort("proof-stop");
++      await cancelled;
++      expect((await stopped.getState()).status).toBe("cancelled");
++      expect(cancelObserved).toBe(true);
++      expect(writes).toBe(1);
++      expect(requests).toHaveLength(requestCountAtStop);
++      expect(serverErrors).toEqual([]);
++    } finally {
++      await (resumed ?? session).close();
++      delete fixture.session;
++    }
++  }, 30_000);
++
++  it.each(["approve", "reject", "cancel", "checkpoint", "forged", "empty"] as const)(
++    "keeps managed bash and Host tool policy authoritative: %s",
++    async (decision) => {
++      const root = await mkdtemp(join(tmpdir(), "yunbao-pragma-approval-wire-"));
++      fixture.root = root;
++      const artifact = join(root, "evidence.txt");
++      const requests: WireRequest[] = [];
++      let writes = 0;
++      const server = createServer((req, res) => {
++        void (async () => {
++          let body = "";
++          for await (const chunk of req) body += String(chunk);
++          const request = JSON.parse(body) as WireRequest;
++          requests.push(request);
++          reply(
++            res,
++            request.model,
++            requests.length === 1 || (decision === "checkpoint" && requests.length === 2)
++              ? {
++                  call: {
++                    name: decision === "forged" ? "write" : "bash",
++                    args:
++                      decision === "forged"
++                        ? { path: artifact, content: "unapproved" }
++                        : { value: "original-input" },
++                  },
++                }
++              : { content: "WIRE_FINISHED" },
++          );
++        })().catch((error: Error) => {
++          res.writeHead(500, { "Content-Type": "application/json" });
++          res.end(JSON.stringify({ error: { message: error.message, type: "fixture_error" } }));
++        });
++      });
++      fixture.server = server;
++      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
++      const address = server.address();
++      if (!address || typeof address === "string") throw new Error("Missing fixture server port.");
++      const provider: ModelProviderDefinition = {
++        id: "approval-fixture",
++        catalogId: "custom-openai",
++        displayName: "Approval fixture",
++        api: "openai-completions",
++        baseUrl: `http://127.0.0.1:${address.port}/v1`,
++        models: [
++          {
++            kind: "generation",
++            id: "approval-model",
++            name: "Approval fixture",
++            reasoning: false,
++            input: ["text"],
++            contextWindow: 128_000,
++            maxTokens: 1_024,
++            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
++          },
++        ],
++      };
++      const makeRuntime = () =>
++        createPiRuntime({
++          resourcePolicy: { explicitOnly: true, agentDir: join(root, "agent-config") },
++          modelProviders: {
++            listProviders: async () => [provider],
++            resolveProvider: async () => ({
++              ...provider,
++              apiKey: "fixture",
++              credentialFingerprint: "fixture",
++            }),
++          },
++        });
++      const runtime = makeRuntime();
++      const loggerProvider = createNoopLoggerProvider();
++      const expert = await defineExpert({
++        id: "approval-expert",
++        name: "Approval expert",
++        description: "Host policy proof",
++        tags: [],
++        scope: "test",
++        workspace: root,
++        pragmaHome: root,
++        loggerProvider,
++        models: { default: { model: { providerId: provider.id, modelId: "approval-model" } } },
++        toolPolicy: { mode: "allow", allowedTools: decision === "empty" ? [] : ["bash"] },
++        tools: [
++          {
++            name: "bash",
++            description: "Host managed operation, never the raw PI shell.",
++            inputSchema: {
++              type: "object",
++              properties: { value: { type: "string" } },
++              required: ["value"],
++            },
++            approval: { mode: "required", reason: "Host confirmation is required." },
++            call: async (args) => {
++              writes += 1;
++              await writeFile(artifact, (args as { value: string }).value);
++              return createTextToolResult("ACTUAL_HOST_EVIDENCE", { details: { hostOnly: "host-only-marker" } });
++            },
++          },
++        ],
++      });
++      const app = createPragma({
++        executionStore: fixture.store ??= createSqliteExecutionStore({ pragmaHome: root }),
++        pragmaHome: root,
++        loggerProvider,
++        runtimes: createStaticRuntimeResolver({
++          runtimes: [runtime],
++          defaultRuntimeId: runtime.descriptor.id,
++        }),
++      });
++      const session = await app.experts.createSession(expert);
++      fixture.session = session;
++      const turn = await session.prompt("exercise exact Host policy", {
++        requestId: "approval-turn",
++      });
++      if (decision === "forged" || decision === "empty") {
++        await expect(turn.result).resolves.toBe("WIRE_FINISHED");
++        const advertised = requests[0]!.tools?.map((tool) => tool.function.name) ?? [];
++        expect(advertised).toEqual(decision === "empty" ? [] : ["bash"]);
++        expect(
++          messageText(requests[1]!.messages.findLast((message) => message.role === "tool")!),
++        ).toMatch(/not found|unknown|not available/i);
++      } else {
++        let interactionId: string | undefined;
++        await expect
++          .poll(
++            async () => {
++              const event = (
++                await turn.listEvents({ scope: { kind: "all" }, limit: 1_000 })
++              ).items.find((item) => item.type === "human.requested");
++              interactionId = (event?.data as { interactionId?: string } | undefined)
++                ?.interactionId;
++              return interactionId;
++            },
++            { timeout: 10_000 },
++          )
++          .toBeDefined();
++        expect(writes).toBe(0);
++        expect(requests).toHaveLength(1);
++        // Root execution stays running while its Invocation has a durable human request.
++        expect((await turn.getState()).status).toBe("running");
++        if (decision === "cancel") {
++          const stopped = expect(turn.result).rejects.toThrow("approval-stop");
++          await session.abort("approval-stop");
++          await stopped;
++          expect((await turn.getState()).status).toBe("cancelled");
++          expect(requests).toHaveLength(1);
++        } else if (decision === "checkpoint") {
++          await turn.checkpointWaitingHuman();
++          expect((await turn.getState()).status).toBe("waiting");
++          await session.releaseAfterHumanCheckpoint();
++          delete fixture.session;
++          const nextRuntime = makeRuntime();
++          const nextApp = createPragma({
++        executionStore: fixture.store ??= createSqliteExecutionStore({ pragmaHome: root }),
++            pragmaHome: root,
++            loggerProvider,
++            runtimes: createStaticRuntimeResolver({
++              runtimes: [nextRuntime],
++              defaultRuntimeId: nextRuntime.descriptor.id,
++            }),
++          });
++          const resumed = await nextApp.experts.resumeSession(expert, {
++            sessionId: session.sessionId,
++          });
++          fixture.session = resumed;
++          const sameTurn = (await resumed.listTurns()).find(
++            (item) => item.executionId === turn.executionId,
++          );
++          if (!sameTurn) throw new Error("Checkpointed turn was not restored.");
++          await sameTurn.respondToHumanInteraction(
++            interactionId!,
++            {
++              kind: "tool_approval",
++              approved: true,
++              updatedInput: { value: "HOST_ACCEPTED_INPUT" },
++            },
++            { requestId: "checkpoint-decision" },
++          );
++          await expect(sameTurn.result).resolves.toBe("WIRE_FINISHED");
++          const events = (await sameTurn.listEvents({ scope: { kind: "all" }, limit: 1_000 }))
++            .items;
++          expect(events.filter((item) => item.type === "human.requested")).toHaveLength(1);
++          expect(events.some((item) => item.type === "human.resumed")).toBe(true);
++          expect(JSON.stringify(requests.at(-1)!.messages)).toContain("ACTUAL_HOST_EVIDENCE");
++          expect(JSON.stringify(requests.at(-1)!.messages)).not.toContain("host-only-marker");
++        } else {
++          await turn.respondToHumanInteraction(
++            interactionId!,
++            {
++              kind: "tool_approval",
++              approved: decision === "approve",
++              ...(decision === "approve"
++                ? { updatedInput: { value: "HOST_ACCEPTED_INPUT" } }
++                : { reason: "HOST_DECLINED" }),
++            },
++            { requestId: "host-decision" },
++          );
++          await expect(turn.result).resolves.toBe("WIRE_FINISHED");
++          expect(JSON.stringify(requests[1]!.messages)).toContain(
++            decision === "approve" ? "ACTUAL_HOST_EVIDENCE" : "HOST_DECLINED",
++          );
++        }
++      }
++      expect(writes).toBe(decision === "approve" || decision === "checkpoint" ? 1 : 0);
++      if (decision === "approve" || decision === "checkpoint") {
++        expect(await readFile(artifact, "utf8")).toBe("HOST_ACCEPTED_INPUT");
++      } else {
++        await expect(readFile(artifact, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
++      }
++    },
++    20_000,
++  );
++});
+diff --git a/packages/runtime/pi/test/tool-results.test.ts b/packages/runtime/pi/test/tool-results.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/runtime/pi/test/tool-results.test.ts
+@@ -0,0 +1,102 @@
++import type { AgentSession } from "@earendil-works/pi-coding-agent";
++import { ExpertAgentStreamEventSchema } from "@pragma/shared";
++import { describe, expect, it, vi } from "vitest";
++
++import { createToolStreamEvents } from "../src/stream.ts";
++import { installPiToolResultHook } from "../src/tools.ts";
++
++describe("PI structured tool results", () => {
++  it.each([false, true])("preserves content and file facts when isError=%s", (isError) => {
++    const content = [{ type: "text" as const, text: "first file changed" }];
++    const details = { filesChanged: [".clutch/artifacts/report.md"] };
++    const [input] = createToolStreamEvents({
++      runId: "run",
++      source: { kind: "runtime", runId: "run", path: [] },
++      toolEvent: {
++        type: "completed",
++        toolCallId: "patch-1",
++        toolName: "apply_patch",
++        result: { content, details },
++        isError,
++      },
++    });
++    // Use the actual stream schema: an unrecognized field must not merely pass
++    // an in-memory test and disappear when Core persists the event.
++    const event = ExpertAgentStreamEventSchema.parse({
++      ...input,
++      schemaVersion: "pragma.stream/v1",
++      eventId: "event-1",
++      sequence: 1,
++      emittedAt: new Date().toISOString(),
++    });
++    expect("result" in event.payload ? event.payload.result : undefined).toEqual(
++      {
++        role: "toolResult",
++        toolCallId: "patch-1",
++        toolName: "apply_patch",
++        content,
++        details,
++        isError,
++        timestamp: expect.any(Number),
++      },
++    );
++  });
++
++  it("passes a managed-tool failure through the existing native after-tool hook", async () => {
++    const prior = vi.fn(async () => undefined);
++    const agent: Pick<AgentSession["agent"], "afterToolCall"> = { afterToolCall: prior };
++    installPiToolResultHook(agent);
++    const result = {
++      content: [{ type: "text" as const, text: "partial failure" }],
++      details: { filesChanged: ["report.md"] },
++      isError: true,
++    };
++    const context = {
++      ...nativeContext(),
++      toolCall: { type: "toolCall" as const, id: "patch-1", name: "apply_patch", arguments: {} },
++      args: {},
++      result,
++      isError: false,
++    };
++    expect(await agent.afterToolCall!(context)).toEqual({ isError: true });
++    expect(prior).toHaveBeenCalledWith({ ...context, isError: true });
++  });
++
++  it("keeps the native hook's content/details/error decision and thrown errors", async () => {
++    const override = { content: [{ type: "text" as const, text: "native result" }], isError: false };
++    const agent: Pick<AgentSession["agent"], "afterToolCall"> = {
++      afterToolCall: async () => override,
++    };
++    installPiToolResultHook(agent);
++    const context = {
++      ...nativeContext(),
++      toolCall: { type: "toolCall" as const, id: "patch-1", name: "apply_patch", arguments: {} },
++      args: {},
++      result: { content: [], details: undefined, isError: true },
++      isError: false,
++    };
++    expect(await agent.afterToolCall!(context)).toEqual(override);
++    const throwing: Pick<AgentSession["agent"], "afterToolCall"> = {
++      afterToolCall: async () => { throw new Error("native hook failed"); },
++    };
++    installPiToolResultHook(throwing);
++    await expect(throwing.afterToolCall!(context)).rejects.toThrow("native hook failed");
++  });
++});
++
++function nativeContext() {
++  return {
++    assistantMessage: {
++      role: "assistant" as const,
++      content: [],
++      api: "openai-completions" as const,
++      provider: "fixture",
++      model: "fixture",
++      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
++        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
++      stopReason: "toolUse" as const,
++      timestamp: 1,
++    },
++    context: { systemPrompt: "", messages: [], tools: [] },
++  };
++}

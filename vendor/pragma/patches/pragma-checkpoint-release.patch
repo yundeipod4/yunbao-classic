@@ -1,0 +1,101 @@
+diff --git a/packages/local-host/src/missions/execution-kernel.ts b/packages/local-host/src/missions/execution-kernel.ts
+--- a/packages/local-host/src/missions/execution-kernel.ts
++++ b/packages/local-host/src/missions/execution-kernel.ts
+@@ -43,6 +43,7 @@
+   readonly request: {
+     readonly requestId: string;
+     readonly prompt?: string | undefined;
++    readonly responseMaxChars?: number | undefined;
+     readonly input?: unknown;
+     readonly attachmentMessageId?: string | undefined;
+     readonly attachments?: Parameters<ExpertSession["prompt"]>[1] extends infer T
+@@ -473,6 +474,7 @@
+       attachmentMessageId: subject.request.attachmentMessageId,
+       options: {
+         requestId: subject.request.requestId,
++        responseMaxChars: subject.request.responseMaxChars,
+         ...(subject.request.attachments === undefined
+           ? {}
+           : { attachments: subject.request.attachments }),
+@@ -589,10 +591,15 @@
+       const checkpointed =
+         boundary === "checkpoint" ||
+         (boundary === "control" && (await settlement(owner)).boundary === "checkpoint");
+-      if (checkpointed && !terminal((await owner.execution.getState()).status)) {
+-        if (owner.execution.checkpointWaitingHuman === undefined)
+-          throw new Error("Recovered waiting Flow has no checkpoint release boundary.");
+-        await owner.execution.checkpointWaitingHuman();
++      if (checkpointed) {
++        const status = (await owner.execution.getState()).status;
++        // An explicit Host checkpoint has already fenced the live interaction.
++        // Repeating it cannot find an active waiter; only release its resources.
++        if (status !== "waiting" && !terminal(status)) {
++          if (owner.execution.checkpointWaitingHuman === undefined)
++            throw new Error("Recovered waiting Flow has no checkpoint release boundary.");
++          await owner.execution.checkpointWaitingHuman();
++        }
+       }
+       await releaseLocalHostFlowExecution(owner.execution);
+     }
+diff --git a/packages/local-host/test/mission-lifecycle/execution-kernel.test.ts b/packages/local-host/test/mission-lifecycle/execution-kernel.test.ts
+--- a/packages/local-host/test/mission-lifecycle/execution-kernel.test.ts
++++ b/packages/local-host/test/mission-lifecycle/execution-kernel.test.ts
+@@ -391,6 +391,58 @@
+       await admission;
+     }
+   });
++
++  it.each([false, true])(
++    "releases and recovers a human checkpoint without checkpointing it twice (already saved=%s)",
++    async (alreadySaved) => {
++      const f = await fixture();
++      const flow = defineFlow({ id: "checkpoint-release" });
++      const native = flow.use("once", f.expert);
++      const human = flow.humanTask({
++        id: "approval",
++        request: {
++          kind: "approval",
++          prompt: "Continue?",
++          options: [{ label: "Yes", description: "Continue" }],
++          approveOption: "Yes",
++        },
++      });
++      flow.compose(({ start, end }) => start(native).next(human).next(end()));
++      const original = await f.app.flows.start(flow, { input: {} });
++      void original.result.catch(() => undefined);
++      f.openFlows.push(original);
++      await vi.waitFor(async () =>
++        expect(
++          (await f.executions.readEvents(original.executionId)).filter(
++            (event) => event.type === "human.requested",
++          ),
++        ).toHaveLength(1),
++      );
++      const pending = (await f.executions.readEvents(original.executionId)).find(
++        (event) => event.type === "human.requested",
++      )!.data as { interactionId: string };
++      if (alreadySaved) await original.checkpointWaitingHuman();
++      await f.kernel.release({ kind: "flow", execution: original }, "checkpoint");
++      expect((await original.getState()).status).toBe("waiting");
++      expect(
++        (await f.executions.readEvents(original.executionId))
++          .filter((event) => event.type === "human.requested")
++          .map((event) => event.data),
++      ).toEqual([pending]);
++      const recovered = await f.app.flows.recover(flow, { executionId: original.executionId });
++      f.openFlows.push(recovered);
++      await recovered.respondToHumanInteraction(
++        pending.interactionId,
++        { kind: "user_question", answered: true, answers: { "Continue?": "Yes" } },
++        { requestId: randomUUID() },
++      );
++      await recovered.result;
++      await f.kernel.release({ kind: "flow", execution: recovered }, "terminal");
++      expect((await recovered.getState()).status).toBe("succeeded");
++      expect(f.dispatched).toHaveBeenCalledOnce();
++      expect(f.closed).toHaveBeenCalledOnce();
++    },
++  );
+ 
+   it("observes a recovered Flow failure while its durable owner projection is blocked", async () => {
+     const f = await fixture();

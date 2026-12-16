@@ -1,0 +1,1463 @@
+diff --git a/packages/core/src/execution/context-resolution-service.ts b/packages/core/src/execution/context-resolution-service.ts
+--- a/packages/core/src/execution/context-resolution-service.ts
++++ b/packages/core/src/execution/context-resolution-service.ts
+@@ -164,7 +164,9 @@
+   const closure = await prepareExecutionContextClosure(store, executionId);
+   if (closure.contextPatches.length === 0 && closure.agentPatches.length === 0) return;
+   await store.commit({
+-    commitId: `execution-contexts-closed:${executionId}`,
++    // A recovered Flow can create another batch before its next checkpoint.
++    // The Execution identity alone does not identify this closure operation.
++    commitId: `execution-contexts-closed:${executionId}:${randomUUID()}`,
+     executionId,
+     contextPatches: closure.contextPatches,
+     agentPatches: closure.agentPatches,
+diff --git a/packages/core/src/execution/expert-orchestrator.ts b/packages/core/src/execution/expert-orchestrator.ts
+--- a/packages/core/src/execution/expert-orchestrator.ts
++++ b/packages/core/src/execution/expert-orchestrator.ts
+@@ -1210,7 +1210,7 @@
+         if (current !== undefined && !isTerminalExecutionStatus(current.status)) {
+           await this.failUnrecoverableJob(
+             current,
+-            "Expert task failed before reaching a terminal state.",
++            error instanceof Error ? error.message : String(error),
+           );
+         }
+       }
+@@ -1267,7 +1267,10 @@
+     const deadline = request.timeoutMs === undefined ? undefined : Date.now() + request.timeoutMs;
+     try {
+       while (true) {
+-        if (request.signal?.aborted) throw new Error("wait_experts was cancelled.");
++        if (request.signal?.aborted) {
++          if (isHumanInteractionCheckpointError(request.signal.reason)) throw request.signal.reason;
++          throw new Error("wait_experts was cancelled.");
++        }
+         const invocations = await this.loadInvocations(request.invocationIds);
+         const completed = invocations.filter((invocation) =>
+           isTerminalExecutionStatus(invocation.status),
+diff --git a/packages/core/src/execution/expert-runner.ts b/packages/core/src/execution/expert-runner.ts
+--- a/packages/core/src/execution/expert-runner.ts
++++ b/packages/core/src/execution/expert-runner.ts
+@@ -352,7 +352,7 @@
+       if (execution.status === "waiting") break;
+       try {
+         await this.store.commit({
+-          commitId: `human-checkpoint:${this.executionId}`,
++          commitId: `human-checkpoint:${this.executionId}:${execution.version}`,
+           executionId: this.executionId,
+           expectedVersion: execution.version,
+           executionPatch: { status: "waiting" },
+@@ -365,10 +365,21 @@
+     }
+ 
+     const checkpoint = new HumanInteractionCheckpointError(this.executionId);
+-    const invocationIds = new Set(pending.map((interaction) => interaction.invocationId));
++    // A member human wait checkpoints the entire ExpertSession turn. The
++    // coordinator may still be blocked in wait_experts, and live siblings
++    // must not keep using a Runtime after the session owner is released.
++    const invocationIds = new Set(
++      (await this.store.listInvocations(this.executionId))
++        .filter((invocation) => !isTerminalExecutionStatus(invocation.status))
++        .map((invocation) => invocation.invocationId),
++    );
+     const runtimeStops: Promise<void>[] = [];
+     for (const invocationId of invocationIds) {
+       this.checkpointedInvocations.set(invocationId, checkpoint);
++    }
++    // Install all fences first: aborting the coordinator also aborts its
++    // linked member signals and can immediately resume their error paths.
++    for (const invocationId of invocationIds) {
+       const signal = this.invocationSignals.get(invocationId);
+       if (signal !== undefined && !signal.signal.aborted) signal.abort(checkpoint);
+       const submission = this.activeRuntimeSubmissions.get(invocationId);
+@@ -458,6 +469,22 @@
+     if (this.activeRuntimeSubmissions.get(invocationId)?.handle.runId === runId) {
+       this.activeRuntimeSubmissions.delete(invocationId);
+     }
++  }
++
++  /** Host-authorized local control reuses the coordinator's scoped native
++   * orchestration. Model tools keep their own unchanged delegation access. */
++  async interruptMember(invocationId: string, reason?: string) {
++    await this.assertOwnership();
++    const execution = await requireExecution(this.store, this.executionId);
++    const root = await this.store.getInvocation(this.executionId, execution.rootInvocationId);
++    const member = await this.store.getInvocation(this.executionId, invocationId);
++    if (isTerminalExecutionStatus(execution.status)) throw new Error("Member control requires the original active Execution.");
++    if (!root || !member?.agentId || invocationId === root.invocationId) throw new Error("Target is not a delegated member invocation.");
++    const orchestrator = this.orchestrators.get(root.contextId);
++    if (!orchestrator) throw new Error("No active member orchestration is available.");
++    return await orchestrator.interrupt({ ownerContextId: root.contextId,
++      callerInvocationId: root.invocationId, callerDepth: 0, spawnExpertIds: new Set(),
++      interactExpertIds: new Set(), isCoordinator: true }, { invocationId, reason });
+   }
+ 
+   async interruptInvocation(invocationId: string, reason?: string): Promise<boolean> {
+@@ -578,6 +605,12 @@
+     return descendants;
+   }
+
++  async unclaimedToolApproval(invocationId: string): Promise<StoredHumanInteraction | undefined> {
++    return (await this.recoverableInteractions).find(
++      item => item.invocationId === invocationId && item.request.kind === "tool_approval",
++    );
++  }
++
+   async requestHumanInteraction(
+     invocationId: string,
+     request: ExpertAgentHumanRequest,
+@@ -589,12 +622,14 @@
+     const signal = this.signalForInvocation(invocationId);
+     if (signal.aborted) throw signal.reason ?? new Error("Invocation was aborted.");
+     const parsedRequest = ExpertAgentHumanRequestSchema.parse(request);
+-    const recoverable = (await this.recoverableInteractions).find((interaction) =>
+-      sameHumanRequest(interaction.request, parsedRequest),
++    const interactions = await this.recoverableInteractions;
++    const recoverable = interactions.find((interaction) =>
++      interaction.invocationId === invocationId && sameHumanRequest(interaction.request, parsedRequest),
+     );
+     const interactionId = recoverable?.interactionId ?? requestedInteractionId ?? randomUUID();
+     if (recoverable !== undefined) {
+-      const interactions = await this.recoverableInteractions;
++      // Claim before yielding: sibling Runtime recoveries share this list,
++      // but neither another Invocation nor another call may consume this entry.
+       interactions.splice(interactions.indexOf(recoverable), 1);
+       const restoredResponse = await readHumanInteractionResponse(
+         this.store,
+@@ -972,7 +1007,9 @@
+       ),
+     );
+     this.activeRuntimeSubmissions.clear();
+-    this.checkpointedInvocations.clear();
++    // Keep checkpoint fences on this old controller until its member calls
++    // release their references. A coordinator may finish before a cancelled
++    // member settles; removing its fence would turn recovery into failure.
+     this.invocationSignals.clear();
+     this.linkedInvocationSignals.clear();
+     this.orchestrators.clear();
+@@ -1019,6 +1056,46 @@
+   return (await readPendingHumanInteractions(store, executionId)).map(
+     (interaction) => interaction.interactionId,
+   );
++}
++
++export function recoveryPrompt(originalPrompt: string): string {
++  return [
++    "[Pragma interrupted-turn recovery]",
++    "The previous Runtime process stopped while waiting for a human interaction.",
++    "Resume the interrupted work from the restored Runtime session.",
++    "Recreate only the pending human-gated operation so Pragma can supply the durable response.",
++    "Do not repeat work that the restored session already completed.",
++    "Original user request:",
++    originalPrompt,
++    "[/Pragma interrupted-turn recovery]",
++  ].join("\n");
++}
++
++export async function listRecoverableHumanInteractionIds(
++  store: ExecutionStore,
++  executionId: string,
++): Promise<readonly string[]> {
++  const events = await store.readEvents(executionId);
++  const waiting = new Set<string>();
++  const responded = new Set<string>();
++  const resumed = new Set<string>();
++  for (const event of events) {
++    const interactionId = String((event.data as { interactionId?: unknown }).interactionId ?? "");
++    if (event.type === "human.waiting") waiting.add(interactionId);
++    if (event.type === "human.responded") responded.add(interactionId);
++    if (event.type === "human.resumed") resumed.add(interactionId);
++  }
++  // A response may be durable before its paused Invocation consumes it. Keep
++  // that wait across partial-answer owner releases, but never replay completed
++  // waits or automatic responses (which never entered human.waiting).
++  return events.flatMap((event) => {
++    if (event.type !== "human.requested") return [];
++    const interactionId = String((event.data as { interactionId?: unknown }).interactionId ?? "");
++    return interactionId !== "" && !resumed.has(interactionId) &&
++      (!responded.has(interactionId) || waiting.has(interactionId))
++      ? [interactionId]
++      : [];
++  });
+ }
+ 
+ export async function persistHumanInteractionResponse(
+@@ -1307,13 +1384,27 @@
+     options.prompt,
+     options.attachments ?? [],
+   );
+-  await appendUserMessage(
+-    options,
+-    formattedPrompt,
+-    options.isRecovery === true
+-      ? `invocation-recovery-user-message:${options.invocationId}`
+-      : `invocation-user-message:${options.invocationId}`,
+-  );
++  const messageEventId = options.isRecovery === true
++    ? `invocation-recovery-user-message:${options.runtimeRunId ?? options.invocationId}`
++    : `invocation-user-message:${options.invocationId}`;
++  // A requeued member retains its original Invocation. Its first user message
++  // may already be durable even though its Runtime submission was interrupted.
++  const priorMessage = options.parentInvocationId !== undefined && options.runtimeRunId !== undefined
++    ? (await options.store.readEvents(options.executionId)).find(event => event.eventId === messageEventId)
++    : undefined;
++  if (priorMessage === undefined) {
++    await appendUserMessage(
++      options, formattedPrompt, messageEventId,
++      options.isRecovery === true ? Date.now() : Date.parse(invocation.createdAt),
++    );
++  } else {
++    const message = (priorMessage.data as { message?: { role?: string; content?: string } }).message;
++    if (priorMessage.invocationId !== options.invocationId ||
++        priorMessage.type !== "invocation.message.appended" ||
++        message?.role !== "user" || message.content !== formattedPrompt) {
++      throw new Error(`Recovered member user message conflicts with its original input: ${options.invocationId}`);
++    }
++  }
+   const invocationSignal = options.controller.signalForInvocation(
+     options.invocationId,
+     options.parentInvocationId,
+@@ -1451,10 +1542,14 @@
+       ? []
+       : await orchestrator?.readPendingMessages(options.invocationId);
+   let activeExpertMessages = recoveredMessages ?? [];
++  // A checkpoint is a paused tool call. Use the same recovery instruction
++  // as the root Session, keeping the original Invocation input for matching.
++  const pausedApproval = options.runtimeRunId === undefined
++    ? undefined : await options.controller.unclaimedToolApproval(options.invocationId);
+   let query =
+     activeExpertMessages.length > 0
+       ? formatExpertMessageContinuation(activeExpertMessages)
+-      : formattedPrompt;
++      : pausedApproval && !options.isRecovery ? recoveryPrompt(formattedPrompt) : formattedPrompt;
+   let continuation = activeExpertMessages.length > 0 ? 1 : 0;
+   if (continuation > 0) {
+     await appendUserMessage(
+@@ -1661,6 +1756,16 @@
+               expertMessageHandoffTimestamp(activeExpertMessages),
+             );
+             continue invocationLoop;
++          }
++        }
++        // The original controller consumes a response only on the matching
++        // tool and input. A text claim cannot stand in for that operation.
++        if (pausedApproval && await options.controller.unclaimedToolApproval(options.invocationId)) {
++          const decision = await readHumanInteractionResponse(
++            options.store, options.executionId, pausedApproval.interactionId,
++          );
++          if (decision?.kind === "tool_approval" && decision.approved) {
++            throw new Error("恢复后未执行原审批对应的操作，请先核对产物。");
+           }
+         }
+         try {
+@@ -1852,6 +1957,11 @@
+     agentId: job.agent.agentId,
+     expert: job.expert,
+     prompt: job.prompt,
++    // Reuse the durable member Invocation/Context, not the native Runtime
++    // submission ID that was cancelled by the previous process checkpoint.
++    ...(parent.isRecovery === true
++      ? { runtimeRunId: `${job.invocation.invocationId}:recovery:${randomUUID()}` }
++      : {}),
+     attachments: parent.attachments,
+     owner: parent.owner,
+     context,
+diff --git a/packages/core/src/execution/expert-session.ts b/packages/core/src/execution/expert-session.ts
+--- a/packages/core/src/execution/expert-session.ts
++++ b/packages/core/src/execution/expert-session.ts
+@@ -20,6 +20,7 @@
+ import {
+   ExpertMessageHistorySchema,
+   ExpertPromptAttachmentSchema,
++  ExpertResponseMaxCharsSchema,
+   RuntimeModelSelectionSchema,
+   InvocationOutputSchema,
+   isFinalExecutionStatus as isFinal,
+@@ -43,6 +44,7 @@
+   RuntimeModelSelection,
+ } from "../runtime/runtime-adapter.ts";
+ import { openRuntimeSession } from "../runtime/session-factory.ts";
++import { createTextResponseSchema } from "../runtime/output.ts";
+ import {
+   readRuntimeSessionContextWindowUsage,
+   readRuntimeSessionRecord,
+@@ -73,9 +75,12 @@
+ import {
+   ExecutionController,
+   isHumanInteractionCheckpointError,
++  HumanInteractionCheckpointError,
+   listPendingHumanInteractionIds,
+   persistHumanInteractionResponse,
+   runExpertInvocation,
++  listRecoverableHumanInteractionIds,
++  recoveryPrompt,
+ } from "./expert-runner.ts";
+ import type {
+   ExpertSessionEventInput,
+@@ -137,6 +142,7 @@
+   readonly mode?: PromptMode | undefined;
+   readonly modelSelection?: RuntimeModelSelection | undefined;
+   readonly attachments?: readonly ExpertPromptAttachment[] | undefined;
++  readonly responseMaxChars?: number | undefined;
+   readonly steerFallback?: "enqueue" | undefined;
+   /** Compared atomically with the running root prompt before native dispatch. */
+   readonly target?: ExpertSteerTarget | undefined;
+@@ -193,6 +199,11 @@
+   abort(reason?: string): Promise<void>;
+   /** Interrupt a persisted execution after process recovery, without requiring a live controller. */
+   abortExecution(executionId: string, reason?: string): Promise<void>;
++  /** Explicit Host control of one delegated call, never a Session/Execution abort. */
++  interruptMember(executionId: string, invocationId: string, reason?: string): Promise<{
++    readonly contextId: string; readonly agentId: string; readonly invocationId: string;
++    readonly outcome: "interrupted" | "cancelled" | "already_terminal";
++  }>;
+   /** Release the Session owner after a durable human-input checkpoint. */
+   checkpointWaitingHuman(): Promise<void>;
+   /**
+@@ -555,7 +566,10 @@
+           pendingHumanInteractionIds.length > 0;
+         if (recoverPendingInteraction) {
+           recoveredExecutionId = execution.executionId;
+-          recoveredHumanInteractionIds = pendingHumanInteractionIds;
++          recoveredHumanInteractionIds = await listRecoverableHumanInteractionIds(
++            this.dependencies.executions,
++            execution.executionId,
++          );
+           const invocations = await this.dependencies.executions.listInvocations(
+             execution.executionId,
+           );
+@@ -877,6 +891,7 @@
+   private leaseFailureTask: Promise<void> | undefined;
+   private leaseError: Error | undefined;
+   private readonly leaseLost = new AbortController();
++  private readonly humanCheckpointCompletion = new AbortController();
+   private leaseExpiresAt: number;
+   private leaseRenewalStopped = false;
+   private leaseRenewal: ReturnType<typeof setInterval> | undefined;
+@@ -1023,7 +1038,13 @@
+       throw new ExpertPromptRejectedError("Prompt requestId must not be empty.");
+     const mode = options.mode ?? "enqueue";
+ 
++    if (!ExpertResponseMaxCharsSchema.optional().safeParse(options.responseMaxChars).success)
++      throw new ExpertPromptRejectedError("Invalid final-answer character limit.");
++
+     if (mode === "steer") {
++      if (options.responseMaxChars !== undefined) {
++        throw new ExpertPromptRejectedError("A steer request cannot change the active output constraint.");
++      }
+       if (options.steerFallback === "enqueue") {
+         const previous = (await this.getPromptQueue()).find(
+           (prompt) => prompt.requestId === requestId,
+@@ -1135,6 +1156,7 @@
+       executionId: id,
+       status: "queued",
+       ...(modelSelection === undefined ? {} : { modelSelection }),
++      ...(options.responseMaxChars === undefined ? {} : { responseMaxChars: options.responseMaxChars }),
+       createdAt: now,
+       updatedAt: now,
+     };
+@@ -1236,6 +1258,17 @@
+     }));
+   }
+ 
++  async interruptMember(executionId: string, invocationId: string, reason?: string) {
++    const controller = this.controller;
++    if (controller === undefined || controller.executionId !== executionId || this.resourcesReleasing
++      || (await this.getState()).activeExecutionId !== executionId) {
++      throw new Error("Member control requires the original active Execution.");
++    }
++    await controller.assertOwnership();
++    if (this.controller !== controller) throw new Error("Member control requires the original active Execution.");
++    return await controller.interruptMember(invocationId, reason);
++  }
++
+   async checkpointWaitingHuman(): Promise<void> {
+     const controller = this.controller;
+     if (controller === undefined) {
+@@ -1264,6 +1297,7 @@
+       throw error;
+     }
+     await this.processing;
++    this.humanCheckpointCompletion.abort();
+     this.stopLeaseRenewal();
+     await this.dependencies.sessions.releaseLease(this.sessionId, this.claimId);
+     this.leaseReleased = true;
+@@ -1328,6 +1362,7 @@
+       this.resourcesReleasing = previouslyReleasing;
+       throw new ExpertSessionReleaseBlockedError(error);
+     }
++    this.humanCheckpointCompletion.abort();
+     await this.finishResourceRelease();
+   }
+ 
+@@ -2411,6 +2446,9 @@
+     if (hasUncertainSteerDelivery(queue)) {
+       return { outcome: "retained", reason: "delivery_uncertain" };
+     }
++    if (prompt.responseMaxChars !== undefined) {
++      return { outcome: "retained", reason: "runtime_unsupported" };
++    }
+     const invocation = await this.dependencies.executions.getInvocation(
+       prompt.executionId,
+       prompt.executionId,
+@@ -2511,6 +2549,9 @@
+         throw new SteerDeliveryUncertainError(
+           `Queued steer delivery outcome is uncertain: ${requestId}`,
+         );
++      }
++      if (prompt.responseMaxChars !== undefined) {
++        throw new Error("A queued prompt with an output constraint cannot be steered.");
+       }
+       const invocation = await this.dependencies.executions.getInvocation(
+         prompt.executionId,
+@@ -3335,6 +3376,9 @@
+             ? { runtimeRunId: `${prompt.executionId}:recovery:${randomUUID()}` }
+             : {}),
+           ...(prompt.modelSelection === undefined ? {} : { modelSelection: prompt.modelSelection }),
++          ...(prompt.responseMaxChars === undefined ? {} : {
++            output: createTextResponseSchema(prompt.responseMaxChars), outputRetryLimit: 1,
++          }),
+           persistContext: async (context) => await this.persistRuntimeContext(context),
+           readContextScope: async () => await this.readRuntimeContextScope(),
+         }),
+@@ -3514,6 +3558,7 @@
+         this.dependencies.executions,
+         executionId,
+         this.leaseLost.signal,
++        this.humanCheckpointCompletion.signal,
+       );
+       this.completions.set(executionId, completion);
+       const pending = completion;
+@@ -3628,19 +3673,6 @@
+   }
+ }
+
+-function recoveryPrompt(originalPrompt: string): string {
+-  return [
+-    "[Pragma interrupted-turn recovery]",
+-    "The previous Runtime process stopped while waiting for a human interaction.",
+-    "Resume the interrupted work from the restored Runtime session.",
+-    "Recreate only the pending human-gated operation so Pragma can supply the durable response.",
+-    "Do not repeat work that the restored session already completed.",
+-    "Original user request:",
+-    originalPrompt,
+-    "[/Pragma interrupted-turn recovery]",
+-  ].join("\n");
+-}
+-
+ function closeSessionContexts(session: ExpertSessionRecord): ExpertSessionRecord {
+   const now = new Date().toISOString();
+   return {
+@@ -3661,8 +3693,11 @@
+ async function waitForTerminalExecution(
+   store: ExecutionStore,
+   executionId: string,
+-  signal: AbortSignal,
++  leaseSignal: AbortSignal,
++  checkpoint: AbortSignal,
+ ): Promise<ExecutionRecord> {
++  const signal = AbortSignal.any([leaseSignal, checkpoint]);
++  if (checkpoint.aborted) throw new HumanInteractionCheckpointError(executionId);
+   signal.throwIfAborted();
+   let subscription = getExecutionLiveBus(store).subscribeEvents(executionId);
+   let iterator = subscription[Symbol.asyncIterator]();
+@@ -3716,6 +3751,10 @@
+       checkState = /\.(succeeded|failed|cancelled|interrupted)$/.test(event.value.type);
+       next = iterator.next();
+     }
++  } catch (error) {
++    if (checkpoint.aborted && error === checkpoint.reason)
++      throw new HumanInteractionCheckpointError(executionId);
++    throw error;
+   } finally {
+     await subscription.close();
+   }
+diff --git a/packages/core/src/execution/runtime-message-accumulator.ts b/packages/core/src/execution/runtime-message-accumulator.ts
+--- a/packages/core/src/execution/runtime-message-accumulator.ts
++++ b/packages/core/src/execution/runtime-message-accumulator.ts
+@@ -80,6 +80,7 @@
+         return [message];
+       }
+       case "tool.completed": {
++        if (event.payload.result !== undefined) return [event.payload.result];
+         const result = readToolResult(event.payload.outputPreview);
+         const content: AgentToolResultMessage["content"] =
+           result === undefined
+@@ -105,6 +106,7 @@
+         ];
+       }
+       case "tool.failed":
++        if (event.payload.result !== undefined) return [event.payload.result];
+         return [
+           AgentMessageSchema.parse({
+             role: "toolResult",
+diff --git a/packages/core/src/expert-tools-mcp-server.ts b/packages/core/src/expert-tools-mcp-server.ts
+--- a/packages/core/src/expert-tools-mcp-server.ts
++++ b/packages/core/src/expert-tools-mcp-server.ts
+@@ -760,6 +760,10 @@
+ 
+       reject(error);
+     });
++    // This gateway is stopped only after its last registered Session is
++    // removed. SSE/keep-alive connections are no longer owned and must not
++    // hold that Session's Runtime close open indefinitely.
++    server.closeAllConnections();
+   });
+ }
+ 
+diff --git a/packages/core/src/flow/flow-execution.ts b/packages/core/src/flow/flow-execution.ts
+--- a/packages/core/src/flow/flow-execution.ts
++++ b/packages/core/src/flow/flow-execution.ts
+@@ -28,6 +28,7 @@
+   ExecutionController,
+   isHumanInteractionCheckpointError,
+   listPendingHumanInteractionIds,
++  listRecoverableHumanInteractionIds,
+   runExpertInvocation,
+ } from "../execution/expert-runner.ts";
+ import {
+@@ -220,7 +221,7 @@
+     if (!(await this.executions.claimRecovery(request.executionId, claimId, 30_000))) {
+       throw new Error(`FlowExecution recovery is already claimed: ${request.executionId}`);
+     }
+-    const pendingHumanInteractionIds = await listPendingHumanInteractionIds(
++    const pendingHumanInteractionIds = await listRecoverableHumanInteractionIds(
+       this.executions,
+       request.executionId,
+     );
+@@ -692,7 +693,7 @@
+       if (invocation.status === "succeeded") {
+         output = readStepInvocationOutput(step, invocation);
+       } else {
+-        output = await runStep(options, step, invocation, input, deadlineState);
++        output = await runStep(options, step, invocation, input, deadlineState, existingInvocation !== undefined);
+       }
+       await applyReductionOnce(options, step, invocation.invocationId, output);
+       const transition = options.flow.transitions.get(stepId);
+@@ -752,6 +753,7 @@
+   invocation: Invocation,
+   input: unknown,
+   deadlineState: FlowDeadlineState,
++  recovering: boolean,
+ ): Promise<unknown> {
+   try {
+     const record = (await options.store.get(options.executionId))!;
+@@ -834,6 +836,11 @@
+       executionId: options.executionId,
+       invocationId: invocation.invocationId,
+       parentInvocationId: options.flowInvocationId,
++      // As for a recovered member, keep the original Invocation and Context.
++      // The interrupted submission may already have its own usage event.
++      ...(recovering
++        ? { runtimeRunId: `${invocation.invocationId}:recovery:${randomUUID()}` }
++        : {}),
+       expert,
+       prompt: typeof input === "string" ? input : JSON.stringify(input),
+       owner: options.owner,
+@@ -1919,7 +1926,12 @@
+     }
+     if (record.status === "failed" || record.status === "cancelled")
+       throw new Error(readErrorMessage(record.error) ?? record.status);
+-    await new Promise<void>((resolve) => setTimeout(resolve, 10));
++    await new Promise<void>((resolve) => {
++      const timer = setTimeout(resolve, 10);
++      // A durable human checkpoint may outlive this Host. Continue observing
++      // while it is alive, but do not keep it alive solely for this result.
++      if (record.status === "waiting") timer.unref();
++    });
+   }
+ }
+ 
+diff --git a/packages/core/test/context-resolution.test.ts b/packages/core/test/context-resolution.test.ts
+--- a/packages/core/test/context-resolution.test.ts
++++ b/packages/core/test/context-resolution.test.ts
+@@ -13,8 +13,44 @@
+   freshContextIdResolver,
+   resolveContextId,
+ } from "../src/index.ts";
++import { closeExecutionContexts } from "../src/execution/context-resolution-service.ts";
+ 
+ describe("ContextResolutionService", () => {
++  it("closes a new checkpoint batch without replaying already closed Contexts", async () => {
++    const fixture = await createFixture();
++    try {
++      await closeExecutionContexts(fixture.store, "execution");
++      const firstContexts = await fixture.store.listContexts("execution");
++      expect(firstContexts.every((context) => context.lifecycle === "closed")).toBe(true);
++      const firstState = await fixture.store.get("execution");
++      const firstEvents = await fixture.store.readEvents("execution");
++      await closeExecutionContexts(fixture.store, "execution");
++      expect(await fixture.store.get("execution")).toEqual(firstState);
++      expect(await fixture.store.readEvents("execution")).toEqual(firstEvents);
++
++      const now = new Date().toISOString();
++      await fixture.store.commit({
++        commitId: "recovered-history",
++        executionId: "execution",
++        contextPuts: [contextRecord("context-3", "third", now, fixture.owner, fixture.expert, false)],
++        invocationPuts: [invocation("third", "context-3", now, "review")],
++      });
++      await closeExecutionContexts(fixture.store, "execution");
++      expect(await fixture.store.listContexts("execution")).toEqual([
++        ...firstContexts,
++        expect.objectContaining({ contextId: "context-3", lifecycle: "closed", closedAt: expect.any(String) }),
++      ]);
++      const closed = (await fixture.store.readEvents("execution"))
++        .filter((event) => event.type === "context.closed")
++        .map((event) => event.data);
++      expect(closed).toEqual([
++        { contextId: "context-1" }, { contextId: "context-2" }, { contextId: "context-3" },
++      ]);
++    } finally {
++      // This original fixture owns an in-memory ExecutionStore.
++    }
++  });
++
+   it("selects any earlier compatible Context in stable history order", async () => {
+     const fixture = await createFixture();
+     let candidates: readonly string[] = [];
+diff --git a/packages/core/test/expert-member-control.test.ts b/packages/core/test/expert-member-control.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/core/test/expert-member-control.test.ts
+@@ -0,0 +1,105 @@
++import { randomUUID } from "node:crypto";
++import { mkdtemp, rm } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { expect, it } from "vitest";
++import {
++  createPragma, createNoopLoggerProvider, createStaticRuntimeResolver, defineExpert, defineExpertTeam,
++  defineRuntimeDriver, type RuntimeNativeSessionContext,
++} from "../src/index.ts";
++import { createRuntimeTestFeatures } from "../src/testing/index.ts";
++
++function deferred<T>() {
++  let resolve!: (value: T) => void;
++  const promise = new Promise<T>(accept => { resolve = accept; });
++  return { promise, resolve };
++}
++
++it.each(["running", "queued", "human"])("locally interrupts %s work without stopping siblings or FIFO follow-ups", async mode => {
++  const home = await mkdtemp(join(tmpdir(), "pragma-member-control-"));
++  const ready = deferred<{ first: string; queued: string; last: string; other: string }>();
++  const started = deferred<void>();
++  const otherRelease = deferred<void>();
++  const leadRelease = deferred<void>();
++  const memberTurns: string[] = [];
++  const runtime = defineRuntimeDriver<never, { context: RuntimeNativeSessionContext; id: string }>({
++    descriptor: { id: "member-control", kind: "fake", displayName: "Member control" },
++    features: createRuntimeTestFeatures({ enabled: ["close"] }),
++    createSession: context => ({ context, id: `native-${context.systemSessionId}` }),
++    readSession: session => ({ runtimeSessionId: session.id }),
++    async startTurn(native, turn) {
++      if (native.context.agent.id === "lead") {
++        const call = async (name: string, input: unknown) => {
++          const tool = native.context.agent.tools!.find(tool => tool.name === name)!;
++          const result = await tool.call(input, turn.signal, { execution: native.context.request.executionContext });
++          if (result.isError) throw new Error(result.text);
++          return result.details as { invocationId: string; contextId: string };
++        };
++        const first = await call("spawn_expert", { expertId: "member", task: "hold" });
++        await started.promise;
++        const queued = await call("continue_expert", { contextId: first.contextId, task: "middle" });
++        const last = await call("continue_expert", { contextId: first.contextId, task: "last" });
++        const other = await call("spawn_expert", { expertId: "other", task: "independent" });
++        ready.resolve({ first: first.invocationId, queued: queued.invocationId, last: last.invocationId, other: other.invocationId });
++        await call("wait_experts", { invocationIds: [first.invocationId, queued.invocationId, last.invocationId, other.invocationId] });
++        await leadRelease.promise;
++        return { outputText: "coordinator-finished", runtimeSessionId: native.id };
++      }
++      if (native.context.agent.id === "other") await otherRelease.promise;
++      else {
++        memberTurns.push(turn.rawQuery);
++        if (turn.rawQuery === "hold") {
++          started.resolve();
++          if (mode === "human") {
++            await native.context.request.humanInteractionHandler!({ kind: "user_question", toolName: "askUserQuestion",
++              toolCallId: "member-question", questions: [{ question: "Confirm?", header: "Confirm", kind: "text", options: [] }] });
++          } else {
++            await new Promise<void>((_resolve, reject) => {
++              if (turn.signal.aborted) reject(turn.signal.reason);
++              else turn.signal.addEventListener("abort", () => reject(turn.signal.reason), { once: true });
++            });
++          }
++        }
++      }
++      return { outputText: "member-finished", runtimeSessionId: native.id };
++    },
++    mapEvent: () => ({ events: [] }), closeSession: () => undefined,
++  });
++  const loggerProvider = createNoopLoggerProvider();
++  const app = createPragma({ pragmaHome: home, loggerProvider, runtimes: createStaticRuntimeResolver({ runtimes: [runtime], defaultRuntimeId: runtime.descriptor.id }) });
++  const [lead, member, other] = await Promise.all(["lead", "member", "other"].map(id => defineExpert({
++    id, name: "same display name", description: "test", scope: "test", tags: [], workspace: home, pragmaHome: home, loggerProvider,
++  })));
++  const session = await app.experts.createSession(defineExpertTeam({ id: "control-team", coordinator: lead!, members: [member!, other!], delegation: { maxConcurrency: 4 } }));
++  try {
++    const turn = await session.prompt("coordinate");
++    const ids = await ready.promise;
++    await expect.poll(async () => (await turn.getTree()).children.find(child => child.invocation.invocationId === ids.first)!.invocation.status)
++      .toBe(mode === "human" ? "waiting" : "running");
++    const tree = await turn.getTree();
++    await expect(session.interruptMember(randomUUID(), ids.first)).rejects.toThrow("active Execution");
++    await expect(session.interruptMember(turn.executionId, tree.invocation.invocationId)).rejects.toThrow("member");
++    await expect(session.interruptMember(turn.executionId, randomUUID())).rejects.toThrow("member");
++    const target = mode === "queued" ? ids.queued : ids.first;
++    const receipt = await session.interruptMember(turn.executionId, target, "Explicit local stop");
++    expect(receipt).toMatchObject({ invocationId: target, outcome: mode === "queued" ? "cancelled" : "interrupted" });
++    await expect(session.interruptMember(turn.executionId, target)).resolves.toMatchObject({ invocationId: target, outcome: "already_terminal" });
++    expect((await session.getState()).activeExecutionId).toBe(turn.executionId);
++    const after = await turn.getTree();
++    expect(after.invocation.status).not.toMatch(/succeeded|failed|cancelled|interrupted/);
++    expect(after.children.find(child => child.invocation.invocationId === ids.other)!.invocation.status).not.toMatch(/cancelled|interrupted/);
++    if (mode === "queued") await session.interruptMember(turn.executionId, ids.first);
++    otherRelease.resolve();
++    leadRelease.resolve();
++    await expect(turn.result).resolves.toBe("coordinator-finished");
++    const final = await turn.getTree();
++    expect(final.children.find(child => child.invocation.invocationId === ids.last)!.invocation.status).toBe("succeeded");
++    expect(final.children.find(child => child.invocation.invocationId === ids.other)!.invocation.status).toBe("succeeded");
++    expect(memberTurns).toEqual(mode === "queued" ? ["hold", "last"] : ["hold", "middle", "last"]);
++    await expect(session.interruptMember(turn.executionId, ids.last)).rejects.toThrow("active Execution");
++  } finally {
++    otherRelease.resolve(); leadRelease.resolve();
++    await session.close();
++    await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
++  }
++}, 20_000);
+diff --git a/packages/core/test/expert-orchestrator-recovery.test.ts b/packages/core/test/expert-orchestrator-recovery.test.ts
+--- a/packages/core/test/expert-orchestrator-recovery.test.ts
++++ b/packages/core/test/expert-orchestrator-recovery.test.ts
+@@ -62,6 +62,41 @@
+ }
+ 
+ describe("ExpertOrchestrator recovery", { timeout: 30_000 }, () => {
++  it("preserves the actual delegated failure instead of replacing it with a generic task error", async () => {
++    const home = await temporaryRoot("pragma-member-failure-cause-");
++    const executionId = "member-failure-cause";
++    const store = createInMemoryExecutionStore();
++    await store.create(executionRecord(executionId), {
++      ...invocationRecord(),
++      agentId: "agent",
++      agentTaskSequence: 0,
++    });
++    await store.commit({
++      commitId: "seed-member-failure-cause",
++      executionId,
++      contextPuts: [runtimeContext(executionId)],
++      agentPuts: [agentRecord(executionId)],
++    });
++    const expert = await defineExpert({
++      id: "worker",
++      name: "Worker",
++      description: "Worker",
++      tags: [],
++      scope: "test",
++      workspace: home,
++      pragmaHome: home,
++    });
++    const message = "Persisted invocation user message is different from the recovery input.";
++    const orchestrator = createOrchestrator(store, executionId, async () => {
++      throw new Error(message);
++    });
++    await orchestrator.registerExperts([expert]);
++    await waitUntil(
++      async () => (await store.getInvocation(executionId, "root"))?.status === "failed",
++    );
++    expect((await store.getInvocation(executionId, "root"))?.error).toMatchObject({ message });
++  });
++
+   it("keeps a Team member human checkpoint recoverable instead of failing the Agent task", async () => {
+     const home = await temporaryRoot("pragma-member-human-checkpoint-");
+     const executionId = "member-human-checkpoint";
+diff --git a/packages/core/test/human-interaction-checkpoint.test.ts b/packages/core/test/human-interaction-checkpoint.test.ts
+--- a/packages/core/test/human-interaction-checkpoint.test.ts
++++ b/packages/core/test/human-interaction-checkpoint.test.ts
+@@ -1,3 +1,4 @@
++import { listRecoverableHumanInteractionIds, listPendingHumanInteractionIds, persistHumanInteractionResponse } from "../src/execution/expert-runner.ts";
+ import { mkdtemp, rm } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+@@ -24,6 +25,109 @@
+ });
+ 
+ describe("human interaction checkpoint", () => {
++  it("keeps answered but unconsumed waits without replaying automatic or consumed responses", async () => {
++    const home = await mkdtemp(join(tmpdir(), "pragma-human-unconsumed-"));
++    roots.push(home);
++    const store = createInMemoryExecutionStore();
++    const { executionId, invocationId } = await createFixture(store);
++    const request = {
++      kind: "tool_approval",
++      toolName: "write_file",
++      toolCallId: "tool-call",
++      reason: "Write a file",
++      input: { path: "out.txt" },
++    } satisfies ExpertAgentHumanRequest;
++    const response = { kind: "tool_approval" as const, approved: true };
++    const automatic = new ExecutionController(executionId, store, undefined, {
++      automaticHumanInteractionHandler: async () => response,
++    });
++    await automatic.requestHumanInteraction(invocationId, request, "automatic");
++    const controller = new ExecutionController(executionId, store);
++    const consumed = controller.requestHumanInteraction(invocationId, request, "consumed");
++    await waitForEvent(store, executionId, "human.waiting", "consumed");
++    await controller.respond("consumed", response, "consumed-answer");
++    await expect(consumed).resolves.toEqual(response);
++    const waiting = controller
++      .requestHumanInteraction(invocationId, request, "unconsumed")
++      .catch((error: unknown) => error);
++    await waitForEvent(store, executionId, "human.waiting", "unconsumed");
++    await expect(listRecoverableHumanInteractionIds(store, executionId)).resolves.toEqual([
++      "unconsumed",
++    ]);
++    await controller.checkpointWaitingHuman();
++    await expect(waiting).resolves.toBeInstanceOf(HumanInteractionCheckpointError);
++    await persistHumanInteractionResponse(
++      store,
++      executionId,
++      "unconsumed",
++      response,
++      "saved-answer",
++    );
++
++    await expect(listPendingHumanInteractionIds(store, executionId)).resolves.toEqual([]);
++    await expect(listRecoverableHumanInteractionIds(store, executionId)).resolves.toEqual([
++      "unconsumed",
++    ]);
++  });
++
++  it("can checkpoint a later human wait in the same recovered execution", async () => {
++    const home = await mkdtemp(join(tmpdir(), "pragma-human-checkpoint-repeat-"));
++    roots.push(home);
++    const store = createInMemoryExecutionStore();
++    const { executionId, invocationId } = await createFixture(store);
++    const request = {
++      kind: "tool_approval",
++      toolName: "write_file",
++      toolCallId: "first-call",
++      reason: "Write a file",
++      input: { path: "first.txt" },
++    } satisfies ExpertAgentHumanRequest;
++    const original = new ExecutionController(executionId, store);
++    const firstWait = original
++      .requestHumanInteraction(invocationId, request, "first-interaction")
++      .catch((error: unknown) => error);
++    await waitForEvent(store, executionId, "human.waiting");
++    await original.checkpointWaitingHuman();
++    await expect(firstWait).resolves.toBeInstanceOf(HumanInteractionCheckpointError);
++
++    await store.commit({
++      commitId: "recovered-turn-running",
++      executionId,
++      executionPatch: { status: "running" },
++    });
++    const recovered = new ExecutionController(executionId, store, undefined, {
++      recoverHumanInteractionIds: ["first-interaction"],
++    });
++    await recovered.respond(
++      "first-interaction",
++      { kind: "tool_approval", approved: true },
++      "first-answer",
++    );
++    await expect(recovered.requestHumanInteraction(invocationId, request)).resolves.toEqual({
++      kind: "tool_approval",
++      approved: true,
++    });
++    const secondWait = recovered
++      .requestHumanInteraction(
++        invocationId,
++        {
++          ...request,
++          toolCallId: "second-call",
++          input: { path: "second.txt" },
++        },
++        "second-interaction",
++      )
++      .catch((error: unknown) => error);
++    await waitForEvent(store, executionId, "human.waiting", "second-interaction");
++
++    await expect(recovered.checkpointWaitingHuman()).resolves.toBeUndefined();
++    await expect(secondWait).resolves.toBeInstanceOf(HumanInteractionCheckpointError);
++    await expect(store.get(executionId)).resolves.toMatchObject({ status: "waiting" });
++    expect(
++      (await store.readEvents(executionId)).filter((event) => event.type === "human.requested"),
++    ).toHaveLength(2);
++  });
++
+   it("checkpoints only a durably waiting interaction and releases its recovery claim", async () => {
+     const home = await mkdtemp(join(tmpdir(), "pragma-human-checkpoint-"));
+     roots.push(home);
+@@ -140,6 +244,93 @@
+       HumanInteractionCheckpointError,
+     );
+     await expect(store.get(executionId)).resolves.toMatchObject({ status: "waiting" });
++  });
++
++  it("fences the coordinator and live siblings before stopping a member human wait", async () => {
++    const home = await mkdtemp(join(tmpdir(), "pragma-team-human-checkpoint-"));
++    roots.push(home);
++    const store = createInMemoryExecutionStore();
++    const { executionId, invocationId: rootId } = await createFixture(store);
++    const root = (await store.getInvocation(executionId, rootId))!;
++    const memberId = "44444444-4444-4444-8444-444444444444";
++    const siblingId = "55555555-5555-4555-8555-555555555555";
++    const completedId = "66666666-6666-4666-8666-666666666666";
++    await store.commit({
++      commitId: "team-checkpoint-fixture",
++      executionId,
++      expectedVersion: (await store.get(executionId))!.version,
++      invocationPuts: [memberId, siblingId, completedId].map((id) => ({
++        ...root,
++        invocationId: id,
++        parentInvocationId: rootId,
++        status: id === completedId ? "succeeded" : "running",
++      })),
++    });
++    const controller = new ExecutionController(executionId, store);
++    const cancellations = new Map<string, ReturnType<typeof vi.fn>>();
++    for (const id of [rootId, memberId, siblingId]) {
++      controller.signalForInvocation(id, id === rootId ? undefined : rootId);
++      const cancel = vi.fn(async () => {
++        // Aborting the root also aborts its linked children. Every live fence
++        // must already exist before the first Runtime cancellation starts.
++        for (const target of [rootId, memberId, siblingId]) {
++          expect(controller.getHumanInteractionCheckpoint(target)).toBeInstanceOf(
++            HumanInteractionCheckpointError,
++          );
++        }
++      });
++      cancellations.set(id, cancel);
++      controller.registerRuntimeSubmission(
++        id,
++        `context-${id}`,
++        {} as RuntimeAgentSession,
++        {
++          runId: `runtime-${id}`,
++          events: [],
++          result: Promise.resolve({ runId: `runtime-${id}`, result: { output: "late" } }),
++          cancel,
++        } as unknown as RuntimeSubmitHandle,
++        false,
++      );
++    }
++    const pending = controller
++      .requestHumanInteraction(
++        memberId,
++        {
++          kind: "tool_approval",
++          toolName: "write_file",
++          toolCallId: "member-tool",
++          reason: "Write a file",
++          input: { path: "out.txt" },
++        },
++        "member-interaction",
++      )
++      .catch((error: unknown) => error);
++    await waitForEvent(store, executionId, "human.waiting");
++    await controller.checkpointWaitingHuman();
++    await expect(pending).resolves.toBeInstanceOf(HumanInteractionCheckpointError);
++    for (const id of [rootId, memberId, siblingId]) {
++      expect(controller.signalForInvocation(id).aborted).toBe(true);
++    }
++    // The coordinator can finish before a stopped member's Runtime settles.
++    // That old member must still observe the checkpoint, not a generic cancel.
++    controller.finish();
++    for (const id of [rootId, memberId, siblingId]) {
++      expect(cancellations.get(id)).toHaveBeenCalledTimes(1);
++      expect(controller.getHumanInteractionCheckpoint(id)).toBeInstanceOf(
++        HumanInteractionCheckpointError,
++      );
++    }
++    expect(controller.getHumanInteractionCheckpoint(completedId)).toBeUndefined();
++    await expect(store.getInvocation(executionId, completedId)).resolves.toMatchObject({
++      status: "succeeded",
++    });
++    await expect(store.get(executionId)).resolves.toMatchObject({ status: "waiting" });
++    expect(
++      (await store.readEvents(executionId)).some((event) =>
++        /execution\.(succeeded|failed|cancelled)/.test(event.type),
++      ),
++    ).toBe(false);
+   });
+ });
+ 
+@@ -185,9 +376,18 @@
+   store: ExecutionStore,
+   executionId: string,
+   type: string,
++  interactionId?: string,
+ ): Promise<void> {
+   for (let attempt = 0; attempt < 100; attempt += 1) {
+-    if ((await store.readEvents(executionId)).some((event) => event.type === type)) return;
++    if (
++      (await store.readEvents(executionId)).some(
++        (event) =>
++          event.type === type &&
++          (interactionId === undefined ||
++            (event.data as { interactionId: string }).interactionId === interactionId),
++      )
++    )
++      return;
+     await new Promise((resolve) => setTimeout(resolve, 5));
+   }
+   throw new Error(`Timed out waiting for ${type}.`);
+diff --git a/packages/core/test/human-interaction-recovery.test.ts b/packages/core/test/human-interaction-recovery.test.ts
+--- a/packages/core/test/human-interaction-recovery.test.ts
++++ b/packages/core/test/human-interaction-recovery.test.ts
+@@ -26,13 +26,159 @@
+ 
+ afterEach(async () => {
+   await Promise.all(
+-    tempDirs
+-      .splice(0)
+-      .map((dir) => rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 })),
++    tempDirs.splice(0).map((dir) =>
++      rm(dir, {
++        recursive: true,
++        force: true,
++        maxRetries: 3,
++        retryDelay: 50,
++      }),
++    ),
+   );
+ });
+ 
+ describe("ExpertSession human interaction recovery", { timeout: 30_000 }, () => {
++  it.each([
++    ["question", "reversed"],
++    ["question", "concurrent"],
++    ["approval", "reversed"],
++    ["approval", "concurrent"],
++  ] as const)(
++    "keeps identical member %s responses scoped when recovery is %s",
++    async (kind, order) => {
++      const executions = createInMemoryExecutionStore();
++      const executionId = "member-identity-execution";
++      const now = new Date().toISOString();
++      const definition = {
++        id: "member-identity-expert",
++        kind: "expert" as const,
++      };
++      const invocation = (invocationId: string) => ({
++        invocationId,
++        rootInvocationId: "root",
++        definition,
++        executorId: definition.id,
++        contextId: `context-${invocationId}`,
++        status: "waiting" as const,
++        pendingExpertMessages: [],
++        input: { text: "Check the same operation.", attachments: [] },
++        createdAt: now,
++        updatedAt: now,
++      });
++      await executions.create(
++        {
++          schemaVersion: "pragma.execution/v12",
++          executionId,
++          version: 0,
++          kind: "expert-turn",
++          definition,
++          rootInvocationId: "root",
++          status: "waiting",
++          input: { text: "Check the same operation.", attachments: [] },
++          state: {},
++          lastAppliedSequence: 0,
++          createdAt: now,
++          updatedAt: now,
++        },
++        invocation("root"),
++      );
++      await executions.commit({
++        commitId: "members",
++        executionId,
++        invocationPuts: ["member-a", "member-b"].map((id) => ({
++          ...invocation(id),
++          parentInvocationId: "root",
++        })),
++      });
++      const request = (toolCallId: string): ExpertAgentHumanRequest =>
++        kind === "approval"
++          ? {
++              kind: "tool_approval",
++              toolName: "write_file",
++              toolCallId,
++              reason: "Write the reviewed file.",
++              input: { path: "result.txt" },
++            }
++          : {
++              kind: "user_question",
++              toolName: "askUserQuestion",
++              toolCallId,
++              questions: [
++                {
++                  question: "Continue?",
++                  header: "Decision",
++                  kind: "single_choice",
++                  options: [
++                    { label: "yes", description: "Continue." },
++                    { label: "no", description: "Stop." },
++                  ],
++                },
++              ],
++            };
++      const response = (approved: boolean): ExpertAgentHumanResponse =>
++        kind === "approval"
++          ? { kind: "tool_approval", approved }
++          : {
++              kind: "user_question",
++              answered: true,
++              answers: { "Continue?": approved ? "yes" : "no" },
++            };
++      for (const [id, approved] of [
++        ["member-a", true],
++        ["member-b", false],
++      ] as const) {
++        await appendExecutionEvent(
++          executions,
++          executionId,
++          id,
++          "human.requested",
++          {
++            interactionId: `interaction-${id}`,
++            request: request(`before-${id}`),
++          },
++          `request-${id}`,
++        );
++        await appendExecutionEvent(
++          executions,
++          executionId,
++          id,
++          "human.responded",
++          {
++            interactionId: `interaction-${id}`,
++            requestId: `answer-${id}`,
++            response: response(approved),
++          },
++          `answer-${id}`,
++        );
++      }
++      const controller = new ExecutionController(executionId, executions, undefined, {
++        recoverHumanInteractionIds: ["interaction-member-a", "interaction-member-b"],
++      });
++      const recover = (id: string) =>
++        controller.requestHumanInteraction(id, request(`after-${id}`));
++      const answers =
++        order === "concurrent"
++          ? await Promise.all([recover("member-b"), recover("member-a")])
++          : [await recover("member-b"), await recover("member-a")];
++      expect(answers).toEqual([response(false), response(true)]);
++      const events = await executions.readEvents(executionId);
++      expect(events.filter((event) => event.type === "human.requested")).toHaveLength(2);
++      expect(events.filter((event) => event.type === "human.responded")).toHaveLength(2);
++      expect(
++        events
++          .filter((event) => event.type === "human.resumed")
++          .map((event) => ({
++            invocationId: event.invocationId,
++            interactionId: (event.data as { interactionId: string }).interactionId,
++          }))
++          .sort((a, b) => a.invocationId.localeCompare(b.invocationId)),
++      ).toEqual([
++        { invocationId: "member-a", interactionId: "interaction-member-a" },
++        { invocationId: "member-b", interactionId: "interaction-member-b" },
++      ]);
++    },
++  );
++
+   it.each(["response-event", "resume-commit"] as const)(
+     "retries the same human response request after a transient %s failure",
+     async (failureStage) => {
+diff --git a/packages/core/test/runtime-tool-result.test.ts b/packages/core/test/runtime-tool-result.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/core/test/runtime-tool-result.test.ts
+@@ -0,0 +1,35 @@
++import { ExpertAgentStreamEventSchema } from "@pragma/shared";
++import { describe, expect, it } from "vitest";
++import { RuntimeMessageAccumulator } from "../src/execution/runtime-message-accumulator.ts";
++
++describe("Runtime structured tool result accumulation", () => {
++  it.each([false, true])("retains actual partial effects when isError=%s", (isError) => {
++    const result = {
++      role: "toolResult" as const,
++      toolCallId: "patch-1",
++      toolName: "apply_patch",
++      content: [{ type: "text" as const, text: "first file changed" }],
++      details: { filesChanged: [".clutch/artifacts/report.md"] },
++      isError,
++      timestamp: 1,
++    };
++    const event = ExpertAgentStreamEventSchema.parse({
++      schemaVersion: "pragma.stream/v1",
++      eventId: "event-1",
++      sequence: 1,
++      runId: "run",
++      source: { kind: "tool", runId: "run", path: [] },
++      emittedAt: new Date().toISOString(),
++      type: isError ? "tool.failed" : "tool.completed",
++      payload: {
++        toolCallId: result.toolCallId,
++        toolName: result.toolName,
++        kind: "tool",
++        ...(isError ? { message: "first file changed" } : { outputPreview: "preview only" }),
++        result,
++      },
++    });
++    const accumulator = new RuntimeMessageAccumulator({ id: "pi", kind: "pi" });
++    expect(accumulator.consume(event)).toEqual([result]);
++  });
++});
+diff --git a/packages/core/src/execution/expert-session-store.ts b/packages/core/src/execution/expert-session-store.ts
+--- a/packages/core/src/execution/expert-session-store.ts
++++ b/packages/core/src/execution/expert-session-store.ts
+@@ -239,7 +239,8 @@
+             prompt.mode === "enqueue";
+           if (
+             !replacesFailedSteer &&
+-            (duplicate.content !== prompt.content || duplicate.mode !== prompt.mode)
++            (duplicate.content !== prompt.content || duplicate.mode !== prompt.mode ||
++              duplicate.responseMaxChars !== prompt.responseMaxChars)
+           ) {
+             throw new ExpertPromptRejectedError(`Prompt idempotency conflict: ${prompt.requestId}`);
+           }
+diff --git a/packages/core/src/runtime/output.ts b/packages/core/src/runtime/output.ts
+--- a/packages/core/src/runtime/output.ts
++++ b/packages/core/src/runtime/output.ts
+@@ -1,4 +1,4 @@
+-import type { AgentMessageUsage } from "@pragma/shared";
++import { pragmaUnicodeLength, type AgentMessageUsage } from "@pragma/shared";
+ import { z } from "zod";
+ 
+ import type { IExpertAgentRunResult } from "../agent/expert-agent.ts";
+@@ -7,6 +7,22 @@
+ const DEFAULT_OUTPUT_RETRY_LIMIT = 1;
+ const JSON_OUTPUT_INSTRUCTION =
+   "Return the final answer as valid JSON only. Do not include Markdown fences, prose, comments, or any characters before or after the JSON value. The JSON value must satisfy the requested output schema.";
++
++export function createTextResponseSchema(maxCharacters: number): RuntimeOutputSchema<string> {
++  return z.string().superRefine((text, context) => {
++    const actualCharacters = pragmaUnicodeLength(text);
++    if (actualCharacters > maxCharacters) {
++      context.addIssue({ code: "custom", message:
++        `Final answer exceeds ${maxCharacters} characters (including punctuation and whitespace). ` +
++        `Actual length: ${actualCharacters} characters. Shorten by at least ${actualCharacters - maxCharacters} characters.`,
++      });
++    }
++  }).meta({ maxLength: maxCharacters, contentMediaType: "text/plain" });
++}
++
++function isPlainTextOutput(output: RuntimeOutputSchema<unknown>): boolean {
++  return output.meta()?.contentMediaType === "text/plain";
++}
+ 
+ export type RuntimeOutputParser = <TOutput>(text: string) => TOutput;
+ 
+@@ -45,12 +61,14 @@
+       return { ok: true, value: defaultParser<TOutput>(text) };
+     }
+ 
++    if (isPlainTextOutput(output)) return { ok: true, value: output.parse(text) };
++
+     const jsonParseResult = tryParseJsonLike(text);
+     return { ok: true, value: output.parse(jsonParseResult.ok ? jsonParseResult.value : text) };
+   } catch (error) {
+     return {
+       ok: false,
+-      error: createRuntimeOutputParseError(error, text),
++      error: createRuntimeOutputParseError(error, text, output !== undefined && isPlainTextOutput(output)),
+     };
+   }
+ }
+@@ -62,7 +80,9 @@
+   const prompt =
+     output === undefined
+       ? query
+-      : `${query}\n\n${JSON_OUTPUT_INSTRUCTION}${runtimeOutputSchemaInstruction(output)}`;
++      : `${query}\n\n${isPlainTextOutput(output)
++          ? "Return the final answer as plain text satisfying the following schema. The length limit includes all punctuation, whitespace and Markdown. Keep evidence qualifications within this limit; do not add a word-count report."
++          : JSON_OUTPUT_INSTRUCTION}${runtimeOutputSchemaInstruction(output)}`;
+   return prompt;
+ }
+ 
+@@ -76,11 +96,20 @@
+ 
+ export function createRuntimeOutputRetryPrompt(
+   parseResult: RuntimeOutputParseResult<unknown> | undefined,
++  output?: RuntimeOutputSchema<unknown>,
+ ): string {
+   const message =
+     parseResult !== undefined && !parseResult.ok
+       ? parseResult.error.message
+       : "The previous response could not be parsed.";
++
++  if (output !== undefined && isPlainTextOutput(output)) {
++    return `The final answer exceeded the requested plain-text length. Condense the existing result to satisfy the schema below, retaining its evidence qualifications and accurate source locations. Do not perform more research or tool actions. Return only the corrected answer, without a word-count report.
++${runtimeOutputSchemaInstruction(output)}
++
++Validation error and previous answer:
++${message}`;
++  }
+ 
+   return `The previous response did not satisfy the required JSON output format.
+ 
+@@ -129,10 +158,10 @@
+   return text as TOutput;
+ }
+ 
+-function createRuntimeOutputParseError(error: unknown, text: string): Error {
++function createRuntimeOutputParseError(error: unknown, text: string, plainText: boolean): Error {
+   const message = error instanceof Error ? error.message : "Runtime output parsing failed";
+ 
+-  return new Error(`${message}\nRaw output:\n${summarizeRuntimeText(text)}`, {
++  return new Error(`${message}\nRaw output:\n${plainText ? text : summarizeRuntimeText(text)}`, {
+     cause: error,
+   });
+ }
+diff --git a/packages/core/test/expert-response-limit.test.ts b/packages/core/test/expert-response-limit.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/core/test/expert-response-limit.test.ts
+@@ -0,0 +1,88 @@
++import { mkdtemp, rm } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { expect, it } from "vitest";
++import { z } from "zod";
++import {
++  createNoopLoggerProvider, createPragma, createStaticRuntimeResolver,
++  defineExpert, defineRuntimeDriver,
++  createFileExpertSessionStore,
++} from "../src/index.ts";
++import { createRuntimeTestFeatures, createInMemoryExecutionStore } from "../src/testing/index.ts";
++import { createInitialRuntimePrompt, createTextResponseSchema, createRuntimeOutputRetryPrompt, parseRuntimeOutput } from "../src/runtime/output.ts";
++
++it("validates exact plain text without trimming, JSON coercion or truncation", () => {
++  const schema = createTextResponseSchema(2);
++  expect(parseRuntimeOutput("🙂🙂", schema)).toEqual({ ok: true, value: "🙂🙂" });
++  expect(parseRuntimeOutput("12", schema)).toEqual({ ok: true, value: "12" });
++  expect(parseRuntimeOutput("12\n", schema).ok).toBe(false);
++  expect(parseRuntimeOutput("123", schema).ok).toBe(false);
++  const unicodeFailure = parseRuntimeOutput("🙂字。", schema);
++  expect(unicodeFailure.ok).toBe(false);
++  if (!unicodeFailure.ok) {
++    expect(unicodeFailure.error.message).toContain("3 characters");
++    expect(unicodeFailure.error.message).toContain("Shorten by at least 1 characters");
++  }
++  expect(createInitialRuntimePrompt("Read materials", schema)).toContain("as plain text");
++  expect(createInitialRuntimePrompt("Read materials", schema)).toContain('"maxLength": 2');
++  expect(createInitialRuntimePrompt("JSON", z.object({ ok: z.boolean() }))).toContain("valid JSON only");
++  const raw = "证据".repeat(300) + "准确来源在末尾";
++  const failed = parseRuntimeOutput(raw, schema);
++  expect(failed.ok).toBe(false);
++  if (!failed.ok) expect(failed.error.message).toContain(raw);
++  expect(createRuntimeOutputRetryPrompt(failed, schema)).toContain('"maxLength": 2');
++  expect(createRuntimeOutputRetryPrompt(failed, schema)).not.toContain("valid JSON only");
++  expect(createRuntimeOutputRetryPrompt(failed, z.object({ ok: z.boolean() }))).toContain("valid JSON only");
++});
++
++it("persists per-turn constraints, rejects conflicts, and bounds native correction after resume", async () => {
++  const home = await mkdtemp(join(tmpdir(), "pragma-response-limit-"));
++  const requests: string[] = [];
++  let answer = "证据只来自模拟材料。";
++  const runtime = defineRuntimeDriver({
++    descriptor: { id: "response-limit", kind: "test", displayName: "Response limit" },
++    features: createRuntimeTestFeatures({ enabled: ["close", "resume"] }),
++    createSession: (context) => ({ id: context.systemSessionId }),
++    readSession: (session) => ({ runtimeSessionId: session.id }),
++    startTurn: (_session, turn) => { requests.push(turn.prompt); return { outputText: answer }; },
++    mapEvent: () => ({ events: [] }),
++    closeSession: async () => {},
++  });
++  const expert = await defineExpert({ id: "response-limit-expert", name: "Research",
++    description: "Research", scope: "Read materials", tags: [], workspace: home, pragmaHome: home });
++  const executions = createInMemoryExecutionStore();
++  const create = () => createPragma({ pragmaHome: home, loggerProvider: createNoopLoggerProvider(),
++    executionStore: executions, expertSessionStore: createFileExpertSessionStore({ pragmaHome: home, executions }),
++    runtimes: createStaticRuntimeResolver({ runtimes: [runtime], defaultRuntimeId: runtime.descriptor.id }) });
++  let session = await create().experts.createSession(expert);
++  try {
++    await expect(session.prompt("bad", { responseMaxChars: 0 })).rejects.toThrow("character limit");
++    await expect(session.prompt("steer", { mode: "steer", responseMaxChars: 20 })).rejects.toThrow("output constraint");
++    const first = await session.prompt("Summarize", { requestId: "first", responseMaxChars: 30 });
++    await expect(first.result).resolves.toBe(answer);
++    await first.settled;
++    expect(requests).toHaveLength(1);
++    expect(requests[0]).toContain('"maxLength": 30');
++    await expect(session.prompt("Summarize", { requestId: "first", responseMaxChars: 31 })).rejects.toThrow("idempotency conflict");
++    const sessionId = session.sessionId;
++    await session.releaseAfterTerminal();
++    session = await create().experts.resumeSession(expert, { sessionId });
++    expect((await session.getPromptQueue()).find(p => p.requestId === "first")?.responseMaxChars).toBe(30);
++    answer = "123456";
++    const failed = await session.prompt("Shorter", { requestId: "second", responseMaxChars: 5 });
++    await expect(failed.result).rejects.toThrow("exceeds 5 characters");
++    await failed.settled;
++    expect(requests).toHaveLength(3);
++    expect(requests[1]).toContain('"maxLength": 5');
++    expect(requests[2]).toContain("Condense the existing result");
++    expect((await session.getPromptQueue()).find(p => p.requestId === "second")).toMatchObject({ status: "failed", responseMaxChars: 5 });
++    const continued = await session.prompt("Keep all details", { requestId: "third" });
++    await expect(continued.result).resolves.toBe(answer);
++    await continued.settled;
++    expect(requests).toHaveLength(4);
++    expect(requests[3]).not.toContain("maxLength");
++  } finally {
++    await session.releaseAfterTerminal();
++    await rm(home, { recursive: true, force: true });
++  }
++});
+diff --git a/packages/shared/src/expert-prompt.schema.ts b/packages/shared/src/expert-prompt.schema.ts
+--- a/packages/shared/src/expert-prompt.schema.ts
++++ b/packages/shared/src/expert-prompt.schema.ts
+@@ -1,6 +1,9 @@
+ import { z } from "zod";
+ 
+ export const ExpertPromptAttachmentKindSchema = z.enum(["image", "file", "directory"]);
++
++/** Explicit per-turn final-answer bound; not inferred from document or prompt text. */
++export const ExpertResponseMaxCharsSchema = z.number().int().min(1).max(100_000);
+ 
+ export const ExpertPromptAttachmentSchema = z
+   .object({
+@@ -39,6 +42,7 @@
+   .object({
+     text: z.string().min(1),
+     attachments: z.array(ExpertPromptAttachmentSchema).max(20).default([]),
++    responseMaxChars: ExpertResponseMaxCharsSchema.optional(),
+   })
+   .strict();
+ 
+diff --git a/packages/shared/src/execution/expert-session.schema.ts b/packages/shared/src/execution/expert-session.schema.ts
+--- a/packages/shared/src/execution/expert-session.schema.ts
++++ b/packages/shared/src/execution/expert-session.schema.ts
+@@ -1,6 +1,7 @@
+ import { z } from "zod";
+ 
+ import { AgentMessageSchema } from "../agent-message.schema.ts";
++import { ExpertResponseMaxCharsSchema } from "../expert-prompt.schema.ts";
+ import { ExpertAgentStreamSourceSchema } from "../stream-event.schema.ts";
+ import {
+   ExecutionStatusSchema,
+@@ -48,6 +49,7 @@
+   executionId: z.string().min(1),
+   status: PromptStatusSchema,
+   modelSelection: RuntimeModelSelectionSchema.optional(),
++  responseMaxChars: ExpertResponseMaxCharsSchema.optional(),
+   targetExecutionId: z.string().min(1).optional(),
+   error: z.string().min(1).optional(),
+   deliveryAttempt: PromptDeliveryAttemptSchema.optional(),
+diff --git a/packages/core/src/runtime/driver.ts b/packages/core/src/runtime/driver.ts
+--- a/packages/core/src/runtime/driver.ts
++++ b/packages/core/src/runtime/driver.ts
+@@ -1718,7 +1718,7 @@
+       const prompt =
+         attempt === 1
+           ? createInitialRuntimePrompt(attachmentPlan.query, submission.output)
+-          : createRuntimeOutputRetryPrompt(parseResult);
++          : createRuntimeOutputRetryPrompt(parseResult, submission.output);
+       const contextWindow = await this.refreshContextWindow(false);
+       const attemptStartupMessages =
+         attempt === 1

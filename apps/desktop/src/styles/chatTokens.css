@@ -1,0 +1,3075 @@
+/* Yunbao presentation contract extracted directly from the active Web Dist.
+ * Yunbao owns these semantic names; runtime/provider integration is
+ * translated before this layer and cannot introduce a second visual owner. */
+
+@font-face {
+  font-family: "Noto Sans SC Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/NotoSansSC_wght_-BkPpiACN.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Schibsted Grotesk Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url("/fonts/SchibstedGrotesk_wght_-DIzGrWVg.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Schibsted Grotesk Variable";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url("/fonts/SchibstedGrotesk-Italic_wght_-DjkBGo1z.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("/fonts/JetBrainsMono-cyrillic.woff2") format("woff2-variations");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("/fonts/JetBrainsMono-greek.woff2") format("woff2-variations");
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("/fonts/JetBrainsMono-vietnamese.woff2") format("woff2-variations");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("/fonts/JetBrainsMono-latin-ext.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("/fonts/JetBrainsMono-latin.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --p-bp-sm: 640px;
+  --p-bubble-max: min(640px, 78%);
+  --color-fill-1: rgba(0, 0, 0, .03);
+  --color-fill-2: rgba(0, 0, 0, .05);
+  --color-fill-on-inverted: rgba(255, 255, 255, .05);
+  --color-send-bg: rgba(0, 0, 0, .9);
+  --color-send-bg-hover: #252525;
+  --color-send-icon: #ffffff;
+  --color-fill-4: rgba(0, 0, 0, .25);
+  --color-text-quaternary: rgba(0, 0, 0, .3);
+  --p-slash-menu-h: 228px;
+  --p-mention-menu-h: 296px;
+  --menu-row-hug: var(--space-1-5);
+  --menu-rows-seam: 1px;
+  --menu-scroll-fade: var(--space-5);
+  --menu-scrollbar-width: 3px;
+  --menu-scrollbar-edge: calc(var(--menu-row-hug) + var(--p-hairline) - var(--menu-scrollbar-width));
+  --menu-scrollbar-track-inset: calc(var(--radius-lg) - var(--space-1-5));
+  --menu-scrollbar-thumb-min: 24px;
+  --color-menu-scrollbar: color-mix(in srgb, var(--color-text) 16%, transparent);
+  --color-menu-scrollbar-hover: color-mix(in srgb, var(--color-text) 48%, transparent);
+  --menu-row-gap-icon: 7px;
+  --menu-row-padding-block: var(--space-05);
+  --menu-row-padding-inline: calc(var(--space-4) - var(--space-3) + var(--menu-row-hug));
+  --dock-card-top-clearance: 72px;
+  --yunbao-g2-scroll-seam-height: 18px;
+
+  /* Exact G2 font files are packaged under public/fonts and fingerprinted by
+     g2ReferenceFontAssets.test.ts. System faces remain only as load fallback. */
+  --yunbao-chat-font-ui: "Schibsted Grotesk Variable", "Helvetica Neue", Arial, "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --yunbao-chat-font-reading: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", system-ui, "PingFang SC", "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
+  --yunbao-chat-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --yunbao-font-ui: var(--yunbao-chat-font-ui);
+  --yunbao-font-reading: var(--yunbao-chat-font-reading);
+  --yunbao-font-mono: var(--yunbao-chat-font-mono);
+
+  /* Exact direct-dist useAppearance scale. UI and Markdown share the user shift,
+     while retaining the distinct source roles instead of local component sizes. */
+  --base-ui-font-size: 14px;
+  --base-font: var(--base-ui-font-size);
+  --ui-shift: calc(var(--base-font, 14px) - 14px);
+  --md-shift: var(--ui-shift);
+  --ui-t0: min(calc(20px + var(--ui-shift)), 24px);
+  --ui-t1: min(calc(18px + var(--ui-shift)), 22px);
+  --ui-t2: calc(16px + var(--ui-shift));
+  --ui-b1: calc(15px + var(--ui-shift));
+  --ui-b2: calc(14px + var(--ui-shift));
+  --ui-c1: calc(12px + var(--ui-shift));
+  --ui-c2: calc(10px + var(--ui-shift));
+  --md-h1: calc(22px + var(--md-shift));
+  --md-h2: calc(20px + var(--md-shift));
+  --md-h3: calc(18px + var(--md-shift));
+  --md-b1: calc(14px + var(--md-shift));
+  --md-b2: calc(13px + var(--md-shift));
+  --md-b3: calc(13px + var(--md-shift));
+  --ui-font-size: var(--ui-b2);
+  --ui-font-size-sm: calc(var(--ui-font-size) - 1px);
+  --ui-font-size-xs: calc(var(--ui-font-size) - 2px);
+  --ui-font-size-lg: calc(var(--ui-font-size) + 1px);
+  --ui-font-size-xl: calc(var(--ui-font-size) + 2px);
+  --content-font-size: var(--md-b1);
+  --code-font-size: calc(var(--content-font-size) - 2px);
+  /* Active direct-dist PanelTabBar geometry. Keeping the upstream variable names
+     makes a future Dist sync a value update instead of another component fork. */
+  --panel-head-h: 48px;
+  --panel-head-inset: calc((var(--panel-head-h) - 26px) / 2);
+  --panel-tab-pad-x: 10px;
+  --panel-tab-max-w: 168px;
+  --panel-tab-x-size: 18px;
+  --panel-tab-h: 28px;
+  --touch-target-min: 44px;
+  /* Fixed G2 mobile Composer pin: 16px prevents focus zoom without creating a
+     local component typography owner. */
+  --yunbao-g2-mobile-input-font-size: 16px;
+
+  /* Exact active direct-dist primitives. These are deliberately not
+     mapped through the legacy theme primary: message actions and annotation
+     selection must remain the same G2 blue seen in the reference Web Dist. */
+  --yunbao-g2-accent: #1783ff;
+  --yunbao-g2-accent-hover: #167ff7;
+  --yunbao-g2-accent-soft: #e8f3ff;
+  --yunbao-g2-accent-border: rgba(23, 131, 255, 0.25);
+  --color-yunbao-mark: #d9233f;
+  --color-yunbao-face: #f4d9cf;
+  --color-yunbao-cloud: #fff9f6;
+  --color-yunbao-ink: #241b19;
+  /* User-approved annotation ink remains KMBlue in every color scheme. */
+  --yunbao-annotation-accent: #1783ff;
+  --yunbao-annotation-accent-hover: #0f6fe0;
+  --yunbao-annotation-accent-soft: #e8f3ff;
+  --yunbao-annotation-accent-border: #cfe6ff;
+  --yunbao-g2-bg: #ffffff;
+  --yunbao-g2-surface: #f5f5f5;
+  --yunbao-g2-surface-raised: #ffffff;
+  --yunbao-g2-surface-overlay: #ffffff;
+  --yunbao-g2-surface-sunken: #f5f5f5;
+  --yunbao-g2-sidebar-bg: #f9fbfc;
+  --yunbao-g2-user-bubble-bg: #f5f5f5;
+  --yunbao-g2-menu-bg: rgba(255, 255, 255, 0.95);
+  --yunbao-g2-menu-bg-frost: color-mix(in srgb, var(--yunbao-g2-bg) 70%, transparent);
+  --yunbao-g2-menu-backdrop: blur(24px) saturate(1.8);
+  --yunbao-g2-topbar-bg-frost: color-mix(in srgb, var(--yunbao-g2-surface) 78%, transparent);
+  --yunbao-g2-topbar-backdrop: saturate(150%) blur(12px);
+  --yunbao-g2-sheet-scrim: rgba(0, 0, 0, 0.6);
+  --yunbao-g2-line-soft: rgba(0, 0, 0, 0.08);
+  /* Adopted 2.1.1 FilePreview: line2 / text-quaternary, not legacy line/faint. */
+  --yunbao-g2-file-table-line: rgba(0, 0, 0, 0.05);
+  --yunbao-g2-file-table-gutter: rgba(0, 0, 0, 0.3);
+  --yunbao-g2-line: rgba(0, 0, 0, 0.13);
+  --yunbao-g2-line-strong: rgba(0, 0, 0, 0.15);
+  --yunbao-g2-selected: rgba(0, 0, 0, 0.05);
+  --yunbao-g2-selected-hover: rgba(0, 0, 0, 0.08);
+  --yunbao-g2-hover: rgba(0, 0, 0, 0.03);
+  --yunbao-g2-inline-code-bg: var(--yunbao-g2-hover);
+  --yunbao-g2-text-strong: #000000;
+  --yunbao-g2-text: rgba(0, 0, 0, 0.9);
+  --yunbao-g2-text-muted: rgba(0, 0, 0, 0.6);
+  --yunbao-g2-text-faint: rgba(0, 0, 0, 0.45);
+  --yunbao-g2-text-on-accent: #ffffff;
+  --yunbao-g2-search-match: #ffe066;
+  --yunbao-g2-search-current: #ffc531;
+  --yunbao-g2-composer-bg: #ffffff;
+  --yunbao-g2-composer-line: rgba(0, 0, 0, 0.13);
+  --yunbao-g2-composer-focus-line: rgba(0, 0, 0, 0.25);
+  --yunbao-g2-send-bg: rgba(0, 0, 0, 0.9);
+  --yunbao-g2-send-bg-hover: #252525;
+  --yunbao-g2-send-icon: #ffffff;
+  --yunbao-g2-send-bg-disabled: rgba(0, 0, 0, 0.05);
+  --yunbao-g2-send-icon-disabled: rgba(0, 0, 0, 0.27);
+  --yunbao-g2-shadow-send: 0 7px 16px -13px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.07);
+  --yunbao-g2-shadow-send-hover: 0 8px 18px -13px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.09);
+  --yunbao-g2-shadow-chat-card: 0 1px 2px rgba(28, 40, 66, 0.05);
+  /* Fixed G2 Tooltip.vue uses the current text/background pair, so the
+     tooltip follows theme without introducing a second black palette. */
+  --yunbao-g2-tooltip-bg: var(--yunbao-g2-text);
+  --yunbao-g2-tooltip-text: var(--yunbao-g2-bg);
+  --yunbao-g2-tooltip-text-muted: color-mix(in srgb, var(--yunbao-g2-bg) 70%, transparent);
+  /* Runtime logs use the fixed G2 output plane without exposing Terminal mode. */
+  --yunbao-g2-command-output-bg: #ffffff;
+  --yunbao-g2-star: #eab308;
+
+  /* Yunbao-only transient selection/run feedback. This extension palette is
+     isolated from the fixed G2 blue annotation and action roles. */
+  --yunbao-coral: #f06f5f;
+  --yunbao-coral-strong: #e65e4f;
+  --yunbao-coral-soft: rgba(240, 111, 95, 0.20);
+  --yunbao-coral-soft-strong: rgba(240, 111, 95, 0.24);
+
+  /* Yunbao-only data visualization semantics. The visualization may preserve
+     engine identity, but components cannot invent a second UI palette. */
+  --yunbao-data-engine-chat: #ff4a1a;
+  --yunbao-data-engine-hermes: #e8c97a;
+  --yunbao-data-engine-claude: #de886d;
+  --yunbao-data-engine-codex: #1c2a3a;
+  --yunbao-data-engine-openclaw: #b4c5e8;
+  --yunbao-data-engine-qwen: #7394c6;
+  --yunbao-data-engine-fallback: #9ca3af;
+  --yunbao-data-relation-handoff: #f49a8e;
+  --yunbao-data-relation-handoff-text: #f6b0a6;
+  --yunbao-data-relation-branch: #9bc8e4;
+  --yunbao-data-relation-branch-text: #b5d8ed;
+  --yunbao-data-relation-reference: #e7c98b;
+  --yunbao-data-star: #fde047;
+  --yunbao-g2-weight-regular: 400;
+  /* Fixed-G2 optical weights used only by the matching source roles. They are
+     named here so product CSS cannot reintroduce anonymous local weights. */
+  --yunbao-g2-weight-thinking: 425;
+  --yunbao-g2-weight-workspace-path: 425;
+  --yunbao-g2-weight-caption: 450;
+  --yunbao-g2-weight-session: var(--yunbao-g2-weight-caption);
+  --yunbao-g2-weight-option-label: 475;
+  --yunbao-g2-weight-timestamp: var(--yunbao-g2-weight-option-label);
+  --yunbao-g2-weight-medium: 500;
+  --yunbao-g2-weight-ui-strong: 525;
+  --yunbao-g2-weight-workspace-title: var(--yunbao-g2-weight-ui-strong);
+  --yunbao-g2-weight-heading: 500;
+  --yunbao-g2-weight-markdown-heading: 600;
+  --yunbao-g2-weight-section: 600;
+  --yunbao-g2-weight-section-label: 600;
+  --yunbao-g2-weight-semibold: 700;
+  --yunbao-g2-weight-strong: 700;
+  /* ApprovalCard/QuestionCard use the fixed upstream 15px punctuation glyph. */
+  --yunbao-g2-attention-glyph-size: 15px;
+  --yunbao-g2-media-alpha-bg-1: color-mix(in srgb, var(--yunbao-g2-bg) 52%, var(--yunbao-g2-text) 48%);
+  --yunbao-g2-media-alpha-bg-2: color-mix(in srgb, var(--yunbao-g2-bg) 42%, var(--yunbao-g2-text) 58%);
+  --yunbao-g2-media-alpha-canvas: conic-gradient(
+    var(--yunbao-g2-media-alpha-bg-1) 25%,
+    var(--yunbao-g2-media-alpha-bg-2) 0 50%,
+    var(--yunbao-g2-media-alpha-bg-1) 0 75%,
+    var(--yunbao-g2-media-alpha-bg-2) 0
+  ) 0 0 / 16px 16px;
+  --yunbao-g2-leading-tight: 1.25;
+  --yunbao-g2-leading-caption: 1.4;
+  --yunbao-g2-leading-normal: 1.5;
+  --yunbao-g2-leading-relaxed: 1.7;
+  --yunbao-g2-radius-xs: 4px;
+  --yunbao-g2-radius-sm: 6px;
+  --yunbao-g2-radius-md: 8px;
+  --yunbao-g2-radius-lg: 12px;
+  --yunbao-g2-radius-work-pill: 10px;
+  --yunbao-g2-radius-xl: 16px;
+  --yunbao-g2-radius-2xl: 20px;
+  --yunbao-g2-radius-full: 999px;
+  --yunbao-g2-menu-pad: 3.5px;
+  --yunbao-g2-radius-menu-item: calc(var(--yunbao-g2-radius-lg) - var(--yunbao-g2-menu-pad) - 0.5px);
+  --yunbao-g2-radius-menu-row: var(--yunbao-g2-radius-sm);
+  --yunbao-g2-menu-row-touch-padding-block: 11px;
+  --yunbao-g2-radius-dropdown-row: calc(var(--yunbao-g2-radius-lg) - 4px - 0.5px);
+  --yunbao-g2-radius-select-option: calc(var(--yunbao-g2-radius-md) - 4px - 0.5px);
+  --yunbao-g2-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --yunbao-g2-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --yunbao-g2-shadow-menu: 0 6px 18px lch(0% 0 0 / 0.02), 0 3px 9px lch(0% 0 0 / 0.04), 0 1px 1px lch(0% 0 0 / 0.04);
+  --yunbao-g2-shadow-md: 0 4px 12px rgba(16, 24, 40, 0.07), 0 2px 4px rgba(16, 24, 40, 0.05);
+  --yunbao-g2-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12), 0 4px 10px rgba(16, 24, 40, 0.08);
+  --yunbao-g2-shadow-xl: 0 24px 64px rgba(16, 24, 40, 0.18), 0 8px 20px rgba(16, 24, 40, 0.1);
+  --yunbao-g2-focus-ring: 0 0 0 3px var(--yunbao-g2-accent-soft);
+  --yunbao-g2-focus-ring-strong: 0 0 0 3px var(--yunbao-g2-accent-soft), 0 0 0 1px var(--yunbao-g2-accent);
+  --yunbao-g2-duration-fast: 120ms;
+  --yunbao-g2-duration-base: 160ms;
+  --yunbao-g2-duration-slow: 260ms;
+  --yunbao-g2-duration-hover-intent: 250ms;
+  --yunbao-g2-duration-tooltip: 150ms;
+  --yunbao-g2-z-base: 0;
+  --yunbao-g2-z-raised: 1;
+  --yunbao-g2-z-sticky: 100;
+  --yunbao-g2-z-markdown-scrollbar: 4;
+  --yunbao-g2-z-dropdown: 200;
+  --yunbao-g2-z-tooltip: 250;
+  --yunbao-g2-z-overlay: 300;
+  --yunbao-g2-z-modal: 400;
+  --yunbao-g2-z-modal-dropdown: 500;
+  --yunbao-g2-z-toast: 600;
+  --yunbao-g2-z-max: 9999;
+
+  --yunbao-chat-text-meta: var(--ui-font-size-xs);
+  --yunbao-chat-text-activity: var(--ui-font-size-sm);
+  --yunbao-chat-text-control: var(--ui-font-size);
+  --yunbao-chat-text-code: var(--ui-font-size-sm);
+  --yunbao-chat-text-body: var(--ui-font-size);
+  --yunbao-chat-text-reading: var(--md-b1);
+  --yunbao-chat-text-long-draft: var(--ui-c1);
+  --yunbao-chat-text-user: var(--content-font-size);
+  --yunbao-chat-text-heading: var(--ui-font-size-xl);
+  --yunbao-chat-text-title: calc(var(--ui-font-size) + 4px);
+  --yunbao-chat-leading-body: 1.6;
+  --yunbao-chat-block-gap: 10px;
+  --yunbao-chat-section-gap: 18px;
+
+  /* The workspace and the task record share paper, ink and navigational
+     emphasis. Execution, permissions, annotations and code retain their own
+     semantic colours. These values resolve in the owning window's scheme. */
+  --yunbao-product-paper: light-dark(#ffffff, #121317);
+  --yunbao-product-canvas: light-dark(#f8f9fc, #1a1c22);
+  --yunbao-product-raised: light-dark(#eff2f7, #23262f);
+  --yunbao-product-tint: light-dark(rgb(183 191 217 / 14%), rgb(183 191 217 / 11%));
+  --yunbao-product-tint-hover: light-dark(rgb(183 191 217 / 24%), rgb(183 191 217 / 19%));
+  --yunbao-product-divider: light-dark(rgb(33 34 38 / 6.5%), rgb(248 249 252 / 7%));
+  --yunbao-product-line: light-dark(rgb(33 34 38 / 12%), rgb(248 249 252 / 13%));
+  --yunbao-product-title: light-dark(#121317, #f8f9fc);
+  --yunbao-product-ink: light-dark(#25272e, #d8dde6);
+  --yunbao-product-body: light-dark(#45474d, #b2bbc5);
+  --yunbao-product-muted: light-dark(#686c78, #8f97a6);
+  --yunbao-product-accent: light-dark(#465cd6, #8aa0ff);
+  --yunbao-product-accent-ink: light-dark(#465cd6, #9ab0ff);
+  --yunbao-product-accent-line: light-dark(rgb(70 92 214 / 36%), rgb(138 160 255 / 40%));
+  --yunbao-product-accent-glow: light-dark(rgb(70 92 214 / 16%), rgb(138 160 255 / 24%));
+  --yunbao-product-accent-soft: light-dark(rgb(70 92 214 / 7.5%), rgb(138 160 255 / 13%));
+  --yunbao-product-shadow: 0 1px 2px light-dark(rgb(28 36 61 / 4%), rgb(0 0 0 / 10%)),
+    0 8px 26px -16px light-dark(rgb(28 36 61 / 14%), rgb(0 0 0 / 28%));
+  --yunbao-product-shadow-hover: 0 2px 4px light-dark(rgb(28 36 61 / 5%), rgb(0 0 0 / 16%)),
+    0 12px 30px -14px light-dark(rgb(28 36 61 / 20%), rgb(0 0 0 / 36%));
+
+  /* Echo the task timeline only in small, non-semantic highlights. */
+  --yunbao-product-light: color-mix(in srgb, var(--yunbao-product-accent) 6%, transparent);
+  --yunbao-product-light-warm: light-dark(rgb(217 83 38 / 4.5%), rgb(255 138 97 / 6%));
+  --yunbao-product-wash:
+    radial-gradient(ellipse 75% 180px at 8% -10px, var(--yunbao-product-light), transparent),
+    radial-gradient(ellipse 60% 140px at 96% 0, var(--yunbao-product-light-warm), transparent);
+
+  /* G2 UI scale: chrome follows --ui-font-size and reading content stays one
+     step above it. Product surfaces cannot introduce a second scale. */
+  --yunbao-product-text-meta: var(--ui-font-size-xs);
+  --yunbao-product-text-nano: max(9px, calc(var(--yunbao-product-text-meta) - 2px));
+  --yunbao-product-text-micro: max(10px, calc(var(--yunbao-product-text-meta) - 1px));
+  --yunbao-product-text-code: var(--ui-font-size-sm);
+  --yunbao-product-text-control: var(--ui-font-size);
+  --yunbao-product-text-body: var(--content-font-size);
+  --yunbao-product-text-heading: var(--ui-font-size-xl);
+  --yunbao-product-text-title: calc(var(--ui-font-size) + 4px);
+  --yunbao-markdown-heading-1: calc(var(--md-b1) * 20 / 14);
+  --yunbao-markdown-heading-2: calc(var(--md-b1) * 18 / 14);
+  --yunbao-markdown-heading-3: calc(var(--md-b1) * 16 / 14);
+  --yunbao-markdown-text: light-dark(rgba(0, 0, 0, .9), rgba(255, 255, 255, .84));
+  --yunbao-markdown-border: light-dark(rgba(0, 0, 0, .13), rgba(255, 255, 255, .12));
+  --yunbao-g2-icon-sm: 14px;
+  --yunbao-g2-icon-md: 16px;
+  --yunbao-g2-icon-lg: 20px;
+  --yunbao-g2-ring-stroke: 1.5px;
+  --yunbao-g2-composer-control-inset: 8px;
+  --yunbao-g2-composer-send-size: 32px;
+  --yunbao-g2-table-cell-max: 700px;
+
+  /* Compatibility aliases for already-migrated renderers. New components use
+     the Yunbao-owned names above. */
+  --chat-text-meta: var(--yunbao-chat-text-meta);
+  --chat-text-activity: var(--yunbao-chat-text-activity);
+  --chat-text-control: var(--yunbao-chat-text-control);
+  --chat-text-code: var(--yunbao-chat-text-code);
+  --chat-text-body: var(--yunbao-chat-text-body);
+  --chat-text-heading: var(--yunbao-chat-text-heading);
+  --chat-text-title: var(--yunbao-chat-text-title);
+  --chat-leading-body: var(--yunbao-chat-leading-body);
+  --chat-block-gap: var(--yunbao-chat-block-gap);
+  --chat-section-gap: var(--yunbao-chat-section-gap);
+
+  /* The active direct-dist `.u-bub` uses the same accent-soft and accent-border
+     pair as the source ChatPane; metadata remains outside the bubble. */
+  --yunbao-chat-surface-open: transparent;
+  --yunbao-chat-surface-user: var(--yunbao-g2-user-bubble-bg);
+  --yunbao-chat-surface-raised: var(--yunbao-g2-surface-raised);
+  --yunbao-chat-surface-sunken: var(--yunbao-g2-surface-sunken);
+  --yunbao-chat-line: var(--yunbao-g2-line);
+  --yunbao-chat-line-strong: var(--yunbao-g2-line-strong);
+  --yunbao-chat-text: var(--yunbao-g2-text);
+  --yunbao-chat-text-muted: var(--yunbao-g2-text-muted);
+  --yunbao-chat-text-faint: var(--yunbao-g2-text-faint);
+  --yunbao-chat-state-running: var(--yunbao-coral);
+  /* Completion is a check or explicit label; reserve colour for actions and exceptions. */
+  --yunbao-chat-state-success: var(--yunbao-product-ink);
+  --yunbao-chat-state-success-soft: var(--yunbao-product-tint);
+  --yunbao-chat-state-success-line: var(--yunbao-product-line);
+  --yunbao-chat-state-warning: #a9610a;
+  --yunbao-chat-state-warning-soft: #fbf1e0;
+  --yunbao-chat-state-warning-line: #f0d9b8;
+  --yunbao-chat-state-done: var(--yunbao-product-accent-ink);
+  --yunbao-chat-state-done-soft: var(--yunbao-product-accent-soft);
+  --yunbao-chat-state-danger: #c0392b;
+  --yunbao-chat-state-danger-soft: #fbeaea;
+  --yunbao-chat-state-danger-line: #f0cccc;
+  --yunbao-chat-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
+
+  /* Current dist-web token spellings are the sole contract for visible G2
+     primitives. Yunbao product tokens above remain semantic aliases for its
+     own data surfaces; primitives consume these names exactly as the loaded
+     asset does. */
+  --surface-light: #ffffff;
+  --color-bg: var(--yunbao-g2-bg);
+  --color-dock-panel-bg: color-mix(in srgb, var(--color-bg) 90%, transparent);
+  --color-surface: var(--yunbao-g2-surface);
+  --color-surface-overlay: var(--yunbao-g2-surface-overlay);
+  --color-surface-raised: var(--yunbao-g2-surface-raised);
+  --color-surface-sunken: var(--yunbao-g2-surface-sunken);
+  --color-well: #f5f5f5;
+  --color-text: var(--yunbao-g2-text);
+  --color-text-strong: var(--yunbao-g2-text-strong);
+  --color-text-muted: var(--yunbao-g2-text-muted);
+  --color-text-faint: var(--yunbao-g2-text-faint);
+  --color-text-on-accent: var(--yunbao-g2-text-on-accent);
+  --color-line: var(--yunbao-g2-line);
+  --color-line-strong: var(--yunbao-g2-line-strong);
+  --color-subtle: rgba(0, 0, 0, 0.05);
+  --color-selected: var(--yunbao-g2-selected);
+  --color-selected-hover: var(--yunbao-g2-selected-hover);
+  --color-hover: var(--yunbao-g2-hover);
+  --color-accent: var(--yunbao-g2-accent);
+  --color-accent-hover: var(--yunbao-g2-accent-hover);
+  --color-accent-soft: var(--yunbao-g2-accent-soft);
+  --color-accent-bd: var(--yunbao-g2-accent-border);
+  --color-success: var(--yunbao-chat-state-success);
+  --color-success-soft: var(--yunbao-chat-state-success-soft);
+  --color-success-bd: var(--yunbao-chat-state-success-line);
+  --color-warning: var(--yunbao-chat-state-warning);
+  --color-warning-soft: var(--yunbao-chat-state-warning-soft);
+  --color-warning-bd: var(--yunbao-chat-state-warning-line);
+  --color-danger: var(--yunbao-chat-state-danger);
+  --color-danger-soft: var(--yunbao-chat-state-danger-soft);
+  --color-danger-bd: var(--yunbao-chat-state-danger-line);
+  --color-menu-bg: var(--yunbao-g2-menu-bg);
+  --color-composer-bg: var(--yunbao-g2-composer-bg);
+  --color-composer-line: var(--yunbao-g2-composer-line);
+  --color-composer-focus-line: var(--yunbao-g2-composer-focus-line);
+  --color-send-bg-disabled: var(--yunbao-g2-send-bg-disabled);
+  --color-send-icon-disabled: var(--yunbao-g2-send-icon-disabled);
+  --color-menu-bg-frost: var(--yunbao-g2-menu-bg-frost);
+  --color-user-bubble-bg: var(--yunbao-g2-user-bubble-bg);
+  --space-05: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --p-selection-bubble-w: 280px;
+  --p-selection-comment-max-h: 160px;
+  --opacity-hint: 0.55;
+  --p-mention-tip-vmargin: 12px;
+  --p-mention-tip-w: 320px;
+  --p-quote-pill-excerpt-max: 12em;
+  --p-tip-quote-lines: 8.5lh;
+  --p-tip-comment-lines: 4.5lh;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-xs: var(--yunbao-g2-radius-xs);
+  --radius-sm: var(--yunbao-g2-radius-sm);
+  --radius-md: var(--yunbao-g2-radius-md);
+  --radius-lg: var(--yunbao-g2-radius-lg);
+  --radius-xl: var(--yunbao-g2-radius-xl);
+  --radius-2xl: var(--yunbao-g2-radius-2xl);
+  --radius-full: var(--yunbao-g2-radius-full);
+  --radius-menu-row: var(--yunbao-g2-radius-menu-row);
+  --font-ui: var(--yunbao-font-ui);
+  --font-mono: var(--yunbao-font-mono);
+  --sans: var(--yunbao-font-ui);
+  --font-kbd: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --text-xs: var(--ui-c1);
+  --text-2xs: calc(var(--ui-c1) - 1px);
+  --text-sm: calc(var(--ui-b2) - 1px);
+  --text-base: var(--ui-b2);
+  --text-lg: var(--ui-t2);
+  --leading-solid: 1;
+  --leading-tight: var(--yunbao-g2-leading-tight);
+  --leading-normal: var(--yunbao-g2-leading-normal);
+  --weight-regular: var(--yunbao-g2-weight-regular);
+  --weight-medium: var(--yunbao-g2-weight-medium);
+  --weight-semibold: var(--yunbao-g2-weight-semibold);
+  --shadow-xs: var(--yunbao-g2-shadow-xs);
+  --shadow-sm: var(--yunbao-g2-shadow-sm);
+  --shadow-menu: var(--yunbao-g2-shadow-menu);
+  --shadow-input: var(--yunbao-shadow-input);
+  --sh: var(--shadow-input);
+  --shadow-md: var(--yunbao-g2-shadow-md);
+  --shadow-lg: var(--yunbao-g2-shadow-lg);
+  --shadow-xl: var(--yunbao-g2-shadow-xl);
+  --ease-out: var(--yunbao-ease-out);
+  --duration-fast: var(--yunbao-g2-duration-fast);
+  --duration-base: var(--yunbao-g2-duration-base);
+  --duration-slow: var(--yunbao-g2-duration-slow);
+  --p-hairline: .5px;
+  --p-ring-stroke: 1.5px;
+  --leading-caption: var(--yunbao-g2-leading-caption);
+  --p-focus-ring: var(--yunbao-g2-focus-ring);
+  --p-focus-ring-strong: var(--yunbao-g2-focus-ring-strong);
+  --p-ic-sm: var(--yunbao-g2-icon-sm);
+  --p-ic-md: var(--yunbao-g2-icon-md);
+  --p-ic-lg: var(--yunbao-g2-icon-lg);
+  --p-content-max: 760px;
+  --p-menu-backdrop: var(--yunbao-g2-menu-backdrop);
+  --p-card-backdrop: blur(12px);
+  --color-bg-translucent: rgba(255, 255, 255, .7);
+  --color-text-quaternary: rgba(0, 0, 0, .3);
+  --color-inline-code-bg: rgba(0, 0, 0, .03);
+  --p-chip-num: 20px;
+  --icon-button-sm: 26px;
+  --question-card-body-min-h: 120px;
+  --p-scroll-seam-h: 18px;
+  --z-raised: 1;
+  --z-sticky: 100;
+  --weight-ui-strong: 525;
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --bg: var(--color-bg);
+  --menu-pad: 3.5px;
+  --menu-item-padding-block: 5px;
+  --menu-item-padding-inline: 9px;
+  --radius-menu-item: calc(var(--radius-lg) - var(--menu-pad) - var(--p-hairline));
+  --weight-option-label: 475;
+  --kbd-height: 18px;
+  --kbd-min-width: 18px;
+  --kbd-padding-x: 5px;
+  --kbd-font-size: 11px;
+  --z-dropdown: var(--yunbao-g2-z-dropdown);
+  --z-modal: var(--yunbao-g2-z-modal);
+  --z-toast: var(--yunbao-g2-z-toast);
+}
+
+html[data-color-scheme="light"] {
+  color-scheme: light;
+}
+
+html[data-color-scheme="system"] {
+  color-scheme: light dark;
+}
+
+/* Exact fixed-G2 dark semantic pairs. Annotation keeps its separately approved
+   #1783ff contract; every other shared action follows the G2 dark accent. */
+html[data-color-scheme="dark"] {
+  --color-subtle: rgba(255, 255, 255, 0.05);
+  --color-bg-translucent: rgba(18, 18, 18, .7);
+  --color-text-quaternary: rgba(255, 255, 255, .26);
+  --color-inline-code-bg: rgba(255, 255, 255, .1);
+  --color-fill-1: rgba(255, 255, 255, .05);
+  --color-fill-2: rgba(255, 255, 255, .1);
+  --color-send-bg: rgba(255, 255, 255, .84);
+  --color-send-bg-hover: rgba(255, 255, 255, .848);
+  --color-send-icon: #1f1f1f;
+  --color-fill-4: rgba(255, 255, 255, .25);
+  --color-text-quaternary: rgba(255, 255, 255, .26);
+  --color-well: #1f1f1f;
+  color-scheme: dark;
+  --yunbao-g2-sheet-scrim: rgba(0, 0, 0, 0.75);
+  --yunbao-g2-accent: #1a88ff;
+  --yunbao-g2-accent-hover: #258eff;
+  --yunbao-g2-accent-soft: rgba(26, 136, 255, 0.1);
+  --yunbao-g2-accent-border: rgba(26, 136, 255, 0.28);
+  --color-yunbao-mark: #f0445f;
+  --color-yunbao-face: #f0d1c6;
+  --color-yunbao-cloud: #fff9f6;
+  --color-yunbao-ink: #211816;
+  --yunbao-g2-bg: #121212;
+  --yunbao-g2-surface: #1f1f1f;
+  --yunbao-g2-surface-raised: #292929;
+  --yunbao-g2-surface-overlay: rgba(255, 255, 255, 0.1);
+  --yunbao-g2-surface-sunken: #121212;
+  --yunbao-g2-sidebar-bg: #0d0d0d;
+  --yunbao-g2-user-bubble-bg: #292929;
+  --yunbao-g2-menu-bg: rgba(41, 41, 41, 0.95);
+  --yunbao-g2-line-soft: rgba(255, 255, 255, 0.08);
+  --yunbao-g2-file-table-line: rgba(255, 255, 255, 0.05);
+  --yunbao-g2-file-table-gutter: rgba(255, 255, 255, 0.26);
+  --yunbao-g2-line: rgba(255, 255, 255, 0.12);
+  --yunbao-g2-line-strong: rgba(255, 255, 255, 0.18);
+  --yunbao-g2-selected: rgba(255, 255, 255, 0.1);
+  --yunbao-g2-selected-hover: rgba(255, 255, 255, 0.14);
+  --yunbao-g2-hover: rgba(255, 255, 255, 0.05);
+  --yunbao-g2-inline-code-bg: rgba(255, 255, 255, 0.1);
+  --yunbao-g2-text-strong: #ffffff;
+  --yunbao-g2-text: rgba(255, 255, 255, 0.84);
+  --yunbao-g2-text-muted: rgba(255, 255, 255, 0.56);
+  --yunbao-g2-text-faint: rgba(255, 255, 255, 0.42);
+  --yunbao-g2-search-match: rgba(255, 197, 49, 0.3);
+  --yunbao-g2-search-current: rgba(255, 197, 49, 0.55);
+  --yunbao-g2-tooltip-bg: var(--yunbao-g2-text);
+  --yunbao-g2-tooltip-text: var(--yunbao-g2-bg);
+  --yunbao-g2-tooltip-text-muted: color-mix(in srgb, var(--yunbao-g2-bg) 70%, transparent);
+  --yunbao-g2-composer-bg: #1f1f1f;
+  --yunbao-g2-composer-line: rgba(255, 255, 255, 0.12);
+  --yunbao-g2-composer-focus-line: rgba(255, 255, 255, 0.25);
+  --yunbao-g2-send-bg: rgba(255, 255, 255, 0.84);
+  --yunbao-g2-send-bg-hover: rgba(255, 255, 255, 0.848);
+  --yunbao-g2-send-icon: #1f1f1f;
+  --yunbao-g2-send-bg-disabled: rgba(255, 255, 255, 0.1);
+  --yunbao-g2-send-icon-disabled: rgba(255, 255, 255, 0.28);
+  --yunbao-g2-command-output-bg: #121212;
+  --yunbao-g2-star: #facc15;
+  --yunbao-g2-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --yunbao-g2-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.18);
+  --yunbao-g2-shadow-menu: 0 6px 18px rgba(0, 0, 0, 0.2), 0 3px 9px rgba(0, 0, 0, 0.24), 0 1px 1px rgba(0, 0, 0, 0.24);
+  --yunbao-g2-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.24);
+  --yunbao-g2-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.34), 0 4px 10px rgba(0, 0, 0, 0.28);
+  --yunbao-g2-shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.42), 0 8px 20px rgba(0, 0, 0, 0.32);
+  --yunbao-g2-shadow-chat-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --yunbao-chat-state-warning: #d29922;
+  --yunbao-chat-state-warning-soft: rgba(210, 153, 34, 0.14);
+  --yunbao-chat-state-warning-line: rgba(210, 153, 34, 0.28);
+  --yunbao-chat-state-danger: #f85149;
+  --yunbao-chat-state-danger-soft: rgba(248, 81, 73, 0.14);
+  --yunbao-chat-state-danger-line: rgba(248, 81, 73, 0.28);
+  --yunbao-chat-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-color-scheme="system"] {
+    --color-subtle: rgba(255, 255, 255, 0.05);
+    --color-bg-translucent: rgba(18, 18, 18, .7);
+    --color-text-quaternary: rgba(255, 255, 255, .26);
+    --color-inline-code-bg: rgba(255, 255, 255, .1);
+    --color-fill-1: rgba(255, 255, 255, .05);
+    --color-fill-2: rgba(255, 255, 255, .1);
+    --color-send-bg: rgba(255, 255, 255, .84);
+    --color-send-bg-hover: rgba(255, 255, 255, .848);
+    --color-send-icon: #1f1f1f;
+    --color-fill-4: rgba(255, 255, 255, .25);
+    --color-text-quaternary: rgba(255, 255, 255, .26);
+    --color-well: #1f1f1f;
+    --yunbao-g2-sheet-scrim: rgba(0, 0, 0, 0.75);
+    --yunbao-g2-accent: #1a88ff;
+    --yunbao-g2-accent-hover: #258eff;
+    --yunbao-g2-accent-soft: rgba(26, 136, 255, 0.1);
+    --yunbao-g2-accent-border: rgba(26, 136, 255, 0.28);
+    --yunbao-g2-bg: #121212;
+    --yunbao-g2-surface: #1f1f1f;
+    --yunbao-g2-surface-raised: #292929;
+    --yunbao-g2-surface-overlay: rgba(255, 255, 255, 0.1);
+    --yunbao-g2-surface-sunken: #121212;
+    --yunbao-g2-sidebar-bg: #0d0d0d;
+    --yunbao-g2-user-bubble-bg: #292929;
+    --yunbao-g2-menu-bg: rgba(41, 41, 41, 0.95);
+    --yunbao-g2-line-soft: rgba(255, 255, 255, 0.08);
+    --yunbao-g2-file-table-line: rgba(255, 255, 255, 0.05);
+    --yunbao-g2-file-table-gutter: rgba(255, 255, 255, 0.26);
+    --yunbao-g2-line: rgba(255, 255, 255, 0.12);
+    --yunbao-g2-line-strong: rgba(255, 255, 255, 0.18);
+    --yunbao-g2-selected: rgba(255, 255, 255, 0.1);
+    --yunbao-g2-selected-hover: rgba(255, 255, 255, 0.14);
+    --yunbao-g2-hover: rgba(255, 255, 255, 0.05);
+    --yunbao-g2-inline-code-bg: rgba(255, 255, 255, 0.1);
+    --yunbao-g2-text-strong: #ffffff;
+    --yunbao-g2-text: rgba(255, 255, 255, 0.84);
+    --yunbao-g2-text-muted: rgba(255, 255, 255, 0.56);
+    --yunbao-g2-text-faint: rgba(255, 255, 255, 0.42);
+    --yunbao-g2-search-match: rgba(255, 197, 49, 0.3);
+    --yunbao-g2-search-current: rgba(255, 197, 49, 0.55);
+    --yunbao-g2-tooltip-bg: var(--yunbao-g2-text);
+    --yunbao-g2-tooltip-text: var(--yunbao-g2-bg);
+    --yunbao-g2-tooltip-text-muted: color-mix(in srgb, var(--yunbao-g2-bg) 70%, transparent);
+    --yunbao-g2-composer-bg: #1f1f1f;
+    --yunbao-g2-composer-line: rgba(255, 255, 255, 0.12);
+    --yunbao-g2-composer-focus-line: rgba(255, 255, 255, 0.25);
+    --yunbao-g2-send-bg: rgba(255, 255, 255, 0.84);
+    --yunbao-g2-send-bg-hover: rgba(255, 255, 255, 0.848);
+    --yunbao-g2-send-icon: #1f1f1f;
+    --yunbao-g2-send-bg-disabled: rgba(255, 255, 255, 0.1);
+    --yunbao-g2-send-icon-disabled: rgba(255, 255, 255, 0.28);
+    --yunbao-g2-command-output-bg: #121212;
+    --yunbao-g2-star: #facc15;
+    --yunbao-g2-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --yunbao-g2-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.18);
+    --yunbao-g2-shadow-menu: 0 6px 18px rgba(0, 0, 0, 0.2), 0 3px 9px rgba(0, 0, 0, 0.24), 0 1px 1px rgba(0, 0, 0, 0.24);
+    --yunbao-g2-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.24);
+    --yunbao-g2-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.34), 0 4px 10px rgba(0, 0, 0, 0.28);
+    --yunbao-g2-shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.42), 0 8px 20px rgba(0, 0, 0, 0.32);
+    --yunbao-g2-shadow-chat-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --yunbao-chat-state-warning: #d29922;
+    --yunbao-chat-state-warning-soft: rgba(210, 153, 34, 0.14);
+    --yunbao-chat-state-warning-line: rgba(210, 153, 34, 0.28);
+    --yunbao-chat-state-danger: #f85149;
+    --yunbao-chat-state-danger-soft: rgba(248, 81, 73, 0.14);
+    --yunbao-chat-state-danger-line: rgba(248, 81, 73, 0.28);
+    --yunbao-chat-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* Published 2.1.1 low-density contrast adjustment. Keep semantic aliases in
+   the same owner so task records and shared controls cannot diverge. */
+@media (max-resolution: 1.1dppx) {
+  :root {
+    --p-hairline: 1px;
+    --yunbao-g2-text: rgba(0, 0, 0, 0.95);
+    --yunbao-g2-text-muted: rgba(0, 0, 0, 0.68);
+    --yunbao-g2-text-faint: rgba(0, 0, 0, 0.53);
+  }
+  html[data-color-scheme="dark"] {
+    --yunbao-g2-text: rgba(255, 255, 255, 0.9);
+    --yunbao-g2-text-muted: rgba(255, 255, 255, 0.64);
+    --yunbao-g2-text-faint: rgba(255, 255, 255, 0.5);
+  }
+}
+
+@media (max-resolution: 1.1dppx) and (prefers-color-scheme: dark) {
+  html[data-color-scheme="system"] {
+    --yunbao-g2-text: rgba(255, 255, 255, 0.9);
+    --yunbao-g2-text-muted: rgba(255, 255, 255, 0.64);
+    --yunbao-g2-text-faint: rgba(255, 255, 255, 0.5);
+  }
+}
+
+.yunbao-product-meta {
+  font-size: var(--yunbao-product-text-meta);
+  font-weight: var(--yunbao-g2-weight-regular);
+  line-height: 1.4;
+}
+
+.yunbao-product-control {
+  font-size: var(--yunbao-product-text-control);
+  font-weight: var(--yunbao-g2-weight-medium);
+  line-height: 1.5;
+}
+
+/* Chat renderers select one complete type role. Family, size, weight and
+   leading terminate here so a message/card cannot silently make prose bold or
+   restate approximate line-height utilities. */
+.g2-chat-type-meta {
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-chat-text-meta)/1.4 var(--yunbao-font-ui);
+}
+
+.g2-chat-type-code {
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-chat-text-code)/1.65 var(--yunbao-font-mono);
+}
+
+/* 2.1.1 Markdown stays 14px at narrow widths too, with the same user font shift.
+   The surrounding assistant row stays typeless; prose terminates here. */
+.g2-chat-type-reading {
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-chat-text-reading)/calc(22 / 14) var(--yunbao-font-reading);
+  color: var(--yunbao-markdown-text);
+}
+
+/* 2.1.1 Markdown hierarchy. Reuse the existing node slots in every reader. */
+.g2-markdown-node-slot {
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-chat-text-reading)/calc(22 / 14) var(--yunbao-font-reading);
+  color: var(--yunbao-markdown-text);
+  margin: 0;
+  padding-top: 12px;
+}
+
+.g2-markdown-heading {
+  color: var(--yunbao-markdown-text);
+  font-optical-sizing: auto;
+  font-weight: var(--yunbao-g2-weight-markdown-heading);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.g2-markdown-heading--1 {
+  font-size: var(--yunbao-markdown-heading-1);
+  line-height: 1.6;
+}
+
+.g2-markdown-heading--2 {
+  font-size: var(--yunbao-markdown-heading-2);
+  /* Same 28/18 ratio, without the production minifier rounding a unitless
+     intermediate to 1.55556 at non-default reading sizes. */
+  line-height: calc(var(--md-b1) * 28 / 14);
+}
+
+.g2-markdown-heading--3,
+.g2-markdown-heading--4,
+.g2-markdown-heading--5,
+.g2-markdown-heading--6 {
+  font-size: var(--yunbao-markdown-heading-3);
+  line-height: 1.625;
+}
+
+.g2-markdown-paragraph {
+  margin: 0;
+  border: 0;
+}
+
+.g2-markdown-node-slot:has(> .g2-markdown-heading) {
+  padding-top: 20px;
+}
+
+.g2-markdown-node-slot:has(> p) + .g2-markdown-node-slot:has(> p) {
+  padding-top: 16px;
+}
+
+.g2-markdown-node-slot:has(> hr) {
+  padding-top: 28px;
+}
+
+.g2-markdown-list {
+  padding: 0 0 0 24px;
+  margin: 0;
+  border: 0;
+}
+
+.g2-markdown-list--unordered {
+  list-style: disc;
+}
+
+.g2-markdown-list--ordered {
+  list-style: decimal;
+}
+
+.g2-markdown-list-item {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.g2-markdown-list-item + .g2-markdown-list-item {
+  margin-top: 8px;
+}
+
+.g2-markdown-table-block {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  /* Non-chat previews retain their controls inside the pane. */
+  padding-top: 30px;
+}
+
+.g2-markdown-table-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 6px;
+}
+
+.ui-icon-button.g2-markdown-table-copy,
+.ui-icon-button.g2-markdown-table-toggle {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--yunbao-g2-line);
+  border-radius: var(--radius-md);
+  color: light-dark(rgb(0 0 0 / 45%), rgb(255 255 255 / 42%));
+  background: light-dark(rgb(255 255 255 / 90%), rgb(41 41 41 / 90%));
+}
+
+.g2-markdown-table-copy:hover,
+.g2-markdown-table-toggle:hover {
+  color: var(--yunbao-g2-text);
+  background: var(--yunbao-g2-hover);
+}
+
+.g2-markdown-table-error {
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.table-node-wrapper {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.table-node-wrapper:focus-visible {
+  outline: none;
+  box-shadow: var(--p-focus-ring);
+}
+
+.a-msg .g2-markdown-table-block {
+  padding-top: 0;
+  width: calc(100% - 32px);
+}
+
+.a-msg .g2-markdown-table-actions {
+  left: calc(100% + 6px);
+  right: auto;
+  flex-direction: column;
+}
+
+.a-msg .g2-markdown-table-block.is-wide {
+  --g2-table-wide-width: max(calc(100% - 32px), min(1440px, calc(100cqi - 72px)));
+  width: var(--g2-table-wide-width);
+  max-width: none;
+  margin-left: calc((100% - var(--g2-table-wide-width) - 32px) / 2);
+}
+
+.md-table-wide .g2-markdown-table-cell {
+  max-width: none;
+}
+
+.table-node__resize-handle {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 1;
+  width: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.table-node__resize-handle::after {
+  content: '';
+  position: absolute;
+  top: .35em;
+  bottom: .35em;
+  left: 50%;
+  width: 2px;
+  border-radius: 9999px;
+  /* Published Markstream drag cue: its border/foreground mix is distinct from
+     the prose color. Map those neutrals here without undefined donor variables. */
+  background: color-mix(in srgb,
+    light-dark(hsl(0 0% 87%), hsl(0 0% 20%)) 45%,
+    light-dark(hsl(0 0% 10%), hsl(0 0% 93%)));
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.table-node__resize-handle:hover::after,
+.table-node__resize-handle:focus-visible::after {
+  opacity: 1;
+}
+
+.g2-chat-markdown-table {
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-size: var(--text-base);
+  line-height: calc(22 / 14);
+}
+
+.g2-chat-markdown-table.is-resized {
+  width: var(--md-table-width);
+  table-layout: fixed;
+}
+
+.g2-chat-markdown-table col {
+  width: var(--md-column-width);
+}
+
+.g2-markdown-table-cell {
+  max-width: var(--yunbao-g2-table-cell-max);
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: var(--p-hairline) solid var(--yunbao-g2-line);
+  color: light-dark(rgb(0 0 0 / 90%), rgb(255 255 255 / 84%));
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
+  background: transparent;
+}
+
+.g2-markdown-table-cell:first-child { padding-left: 12px; }
+.g2-markdown-table-cell:not(:first-child) {
+  border-left: var(--p-hairline) solid var(--yunbao-g2-line);
+}
+.g2-markdown-table-cell:nth-child(2) { border-left-width: 1px; }
+.g2-chat-markdown-table tbody tr:last-child td { border-bottom: 0; }
+
+.g2-chat-markdown-table tbody tr {
+  background: transparent;
+}
+
+.g2-markdown-table-header {
+  position: relative;
+  border-bottom-width: 1px;
+  font-weight: var(--yunbao-g2-weight-markdown-heading);
+}
+
+.g2-markdown-table-cell--center {
+  text-align: center;
+}
+
+.g2-markdown-table-cell--right {
+  text-align: right;
+}
+
+.g2-chat-markdown-table tbody tr:hover {
+  background-color: transparent;
+}
+
+.g2-markdown-task-list {
+  list-style: none;
+}
+
+.g2-markdown-task-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.g2-markdown-task-mark {
+  flex: none;
+  color: var(--yunbao-g2-text-muted);
+  font-size: var(--yunbao-chat-text-control);
+}
+
+.g2-markdown-task-copy.is-checked {
+  opacity: .65;
+  text-decoration: line-through;
+}
+
+.g2-markdown-strong {
+  color: var(--yunbao-markdown-text);
+  font-weight: var(--yunbao-g2-weight-markdown-heading);
+  border: 0;
+}
+
+.g2-markdown-emphasis {
+  font-style: italic;
+}
+
+.g2-markdown-deletion {
+  color: color-mix(in srgb, var(--yunbao-g2-text-muted) 70%, transparent);
+}
+
+.g2-inline-code {
+  font: var(--yunbao-g2-weight-regular) var(--text-base)/calc(22 / 14) var(--yunbao-font-mono);
+  background: var(--yunbao-g2-selected);
+  color: var(--yunbao-markdown-text);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  box-decoration-break: clone;
+}
+
+.g2-markdown-link {
+  color: var(--yunbao-g2-accent);
+  text-decoration: none;
+}
+
+.g2-markdown-link:hover {
+  text-decoration: underline;
+}
+
+.g2-markdown-file-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--yunbao-g2-accent-hover);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.g2-markdown-file-link:hover {
+  color: var(--yunbao-g2-accent);
+}
+
+.g2-product-code-meta {
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.5 var(--yunbao-font-mono);
+}
+
+/* The only executable weight utilities. Component-local Tailwind weights are
+   blocked by check-active-ui-owners.py so every surface shares this G2 scale. */
+.g2-weight-medium {
+  font-weight: var(--yunbao-g2-weight-medium);
+}
+
+.g2-weight-heading {
+  font-weight: var(--yunbao-g2-weight-heading);
+}
+
+.g2-weight-strong {
+  font-weight: var(--yunbao-g2-weight-strong);
+}
+
+.u-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-start;
+  width: 100%;
+}
+
+.u-bub {
+  align-self: flex-end;
+  max-width: var(--p-bubble-max);
+  background: var(--color-user-bubble-bg);
+  color: var(--color-text);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  font-size: var(--content-font-size);
+  line-height: var(--leading-normal);
+}
+
+/* Fixed G2 ChatPane renders user input verbatim. It never enters the assistant
+   Markdown pipeline, so Markdown block margins cannot change bubble geometry. */
+.u-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Kimi 2.1.1 ChatPane disclosure. Keep the original text node for annotations. */
+.u-text-wrap { position: relative; display: flex; flex-direction: column; }
+.u-text-wrap.is-clamped { min-width: 120px; }
+.u-text-wrap.is-clamped > .u-text {
+  max-height: 10lh;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black calc(100% - 5lh), transparent calc(100% - 1lh));
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 5lh), transparent calc(100% - 1lh));
+}
+.u-text-wrap.is-clamped > .q-body {
+  max-height: 3lh;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black calc(100% - 1.2lh), transparent calc(100% - .2lh));
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 1.2lh), transparent calc(100% - .2lh));
+}
+.u-text-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-1); align-self: center;
+  margin-top: var(--space-2); padding: var(--space-2) var(--space-4);
+  border: none; border-radius: var(--radius-full); background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm); color: var(--color-text); font-family: var(--font-ui);
+  font-size: var(--ui-font-size-sm); line-height: 1; cursor: pointer; user-select: none;
+  transition: box-shadow var(--duration-base) var(--ease-out);
+}
+.u-text-toggle:hover { box-shadow: var(--shadow-md); }
+.u-text-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.u-text-wrap.is-clamped .u-text-toggle { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); margin-top: 0; }
+.u-text-toggle-car { transition: transform var(--duration-base) var(--ease-out); }
+.u-text-toggle[aria-expanded=true] .u-text-toggle-car { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .u-text-toggle, .u-text-toggle-car { transition: none; }
+}
+
+/* Kimi 2.2.0 ChatPane q-stack/q-turn/q-bub. Submitted prompts use u-turn. */
+.g2-submitted-turn { margin-top: var(--chat-turn-gap); }
+.g2-submitted-meta { flex-wrap: wrap; }
+.g2-submitted-meta .msg-time { white-space: normal; text-align: right; }
+.g2-queue-stack {
+  align-self: flex-end;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: var(--chat-turn-gap);
+  font-family: var(--yunbao-font-ui);
+}
+
+.g2-queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 6px;
+  color: var(--yunbao-g2-text-faint);
+  font-size: var(--yunbao-chat-text-meta);
+  line-height: 1.4;
+}
+
+.g2-queue-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.g2-queue-title b {
+  color: var(--yunbao-g2-accent-hover);
+  font-weight: var(--yunbao-g2-weight-medium);
+}
+
+.g2-queue-hint {
+  color: var(--yunbao-g2-text-faint);
+  text-align: right;
+}
+
+.g2-queue-turn {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.g2-queue-bubble {
+  display: flex;
+  width: fit-content;
+  max-width: min(640px, 78%);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 6px;
+  background: var(--color-user-bubble-bg);
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.g2-queue-bubble:hover {
+  background: var(--hover);
+}
+
+.g2-queue-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  color: var(--yunbao-g2-text-faint);
+  cursor: grab;
+  opacity: 0.7;
+  touch-action: none;
+  user-select: none;
+}
+
+.g2-queue-grip:hover { opacity: 1; }
+.g2-queue-grip:active { cursor: grabbing; }
+
+.g2-queue-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.g2-queue-body {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--yunbao-g2-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.82;
+}
+
+.g2-queue-bubble:hover .g2-queue-body { opacity: 1; }
+
+.g2-queue-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.g2-queue-text-placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.g2-queue-media {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 4px;
+}
+
+.g2-queue-media > * { max-width: 100%; }
+
+.g2-queue-media-thumb {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border: 1px solid var(--yunbao-g2-line);
+  border-radius: var(--yunbao-g2-radius-sm);
+}
+
+.g2-queue-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 160px;
+  height: 28px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--yunbao-g2-line);
+  border-radius: var(--yunbao-g2-radius-sm);
+  color: var(--yunbao-g2-text-muted);
+  font-size: var(--yunbao-product-text-micro);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.g2-queue-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--yunbao-g2-radius-sm);
+  background: none;
+  color: var(--yunbao-g2-text-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.g2-queue-bubble:hover .g2-queue-remove,
+.g2-queue-bubble:focus-within .g2-queue-remove,
+.g2-queue-remove:focus-visible {
+  opacity: 1;
+}
+
+.g2-queue-remove:hover {
+  background: var(--yunbao-chat-state-danger-soft);
+  color: var(--yunbao-chat-state-danger);
+}
+
+.g2-queue-send {
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-accent);
+  color: var(--yunbao-g2-text-on-accent);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+.g2-queue-send:hover:not(:disabled) {
+  background: var(--yunbao-g2-accent-hover);
+}
+.g2-queue-send:active:not(:disabled) { transform: scale(.92); }
+
+.g2-queue-send:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.g2-queue-edit {
+  display: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-faint);
+  cursor: pointer;
+}
+.g2-queue-edit:hover { background: var(--color-hover); color: var(--color-text); }
+@media (hover: none) {
+  .g2-queue-grip { display: none; }
+  .g2-queue-edit { display: inline-flex; }
+  .g2-queue-remove, .g2-queue-edit { opacity: 1; position: relative; }
+  .g2-queue-remove::before, .g2-queue-edit::before { content: ''; position: absolute; inset: -11px; }
+}
+
+.g2-queue-send:disabled { cursor: wait; opacity: 0.72; }
+.g2-queue-turn.is-dragging .g2-queue-bubble { opacity: 0.45; }
+
+.g2-queue-turn.drop-before::before,
+.g2-queue-turn.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 2px;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-accent);
+}
+
+.g2-queue-turn.drop-before::before { top: -5px; }
+.g2-queue-turn.drop-after::after { bottom: -5px; }
+
+.yunbao-chat-assistant-turn,
+.yunbao-chat-assistant-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.compact-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: stretch;
+  width: 100%;
+  margin: var(--chat-section-gap) 0 0;
+}
+
+.compact-divider:first-child {
+  margin-top: 0;
+}
+
+.cd-line {
+  flex: 1;
+  height: 1px;
+  background: var(--yunbao-g2-line);
+}
+
+.cd-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 80%;
+  font-size: var(--chat-text-body);
+  color: var(--yunbao-g2-text-muted);
+  white-space: nowrap;
+}
+
+.cd-btn {
+  border: none;
+  padding: 0;
+  background: none;
+  color: var(--yunbao-g2-text-muted);
+  font: inherit;
+  font-size: var(--chat-text-body);
+  cursor: pointer;
+}
+
+.cd-view {
+  color: var(--yunbao-g2-accent);
+}
+
+.cd-btn:hover .cd-view {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --content-font-size: calc(var(--md-b1) + 2px);
+  }
+  .cd-label {
+    min-width: 0;
+    max-width: calc(100% - 48px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cd-label,
+  .cd-btn {
+    font-size: var(--ui-font-size);
+  }
+}
+
+.yunbao-chat-assistant-document,
+.chat-reading-content {
+  font-family: var(--yunbao-chat-font-reading);
+  color: var(--yunbao-chat-text);
+}
+
+.chat-reading-content {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--yunbao-g2-text);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  overscroll-behavior-inline: contain;
+  user-select: text;
+}
+
+/* Direct dist-web renderer contract: keep the renderer in layout containment,
+   but opt stable chat content out of content-visibility virtualization. */
+.chat-reading-content.stable-layout {
+  contain: layout;
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+}
+
+.chat-reading-content > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chat-reading-content :where(pre, table) {
+  max-width: 100%;
+}
+
+.yunbao-chat-assistant-document {
+  /* ChatPane's assistant is a flex item: contain block margins without
+     adding padding, including the leading TurnFold strip margin. */
+  display: flow-root;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+
+.g2-conversation-message-row {
+  display: flex;
+  width: 100%;
+}
+
+.yunbao-chat-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: .6em 0;
+  padding: 14px;
+  border: 1px solid var(--yunbao-chat-callout-line, var(--yunbao-chat-line));
+  border-radius: var(--yunbao-g2-radius-lg);
+  background: var(--yunbao-chat-callout-surface, var(--yunbao-chat-surface-sunken));
+  color: var(--yunbao-chat-callout-text, var(--yunbao-chat-text));
+}
+
+.yunbao-chat-callout__icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.yunbao-chat-callout__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.yunbao-chat-callout--note,
+.yunbao-chat-callout--important {
+  --yunbao-chat-callout-line: var(--yunbao-chat-line);
+  --yunbao-chat-callout-surface: var(--yunbao-chat-surface-sunken);
+}
+
+.yunbao-chat-callout--warning {
+  --yunbao-chat-callout-line: color-mix(in srgb, var(--yunbao-chat-state-warning) 28%, transparent);
+  --yunbao-chat-callout-surface: var(--yunbao-chat-state-warning-soft);
+  --yunbao-chat-callout-text: var(--yunbao-chat-state-warning);
+}
+
+.yunbao-chat-callout--tip {
+  --yunbao-chat-callout-line: color-mix(in srgb, var(--yunbao-chat-state-success) 28%, transparent);
+  --yunbao-chat-callout-surface: var(--yunbao-chat-state-success-soft);
+  --yunbao-chat-callout-text: var(--yunbao-chat-state-success);
+}
+
+.yunbao-chat-callout__icon,
+.yunbao-chat-callout__title {
+  color: var(--yunbao-chat-callout-text, var(--yunbao-chat-text-muted));
+}
+
+.yunbao-chat-callout__title {
+  font: var(--yunbao-g2-weight-heading) var(--yunbao-chat-text-meta)/1.4 var(--yunbao-font-ui);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.yunbao-chat-quote {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 24px;
+  border: 0;
+  font: var(--yunbao-g2-weight-regular) var(--text-base)/calc(22 / 14) var(--yunbao-font-reading);
+  color: var(--yunbao-markdown-text);
+}
+
+.yunbao-chat-quote::before {
+  position: absolute;
+  content: '';
+  left: 11px;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: light-dark(rgba(0, 0, 0, .15), rgba(255, 255, 255, .18));
+}
+
+.yunbao-chat-quote > .g2-markdown-node-slot:first-child,
+.yunbao-chat-callout__content > .g2-chat-type-reading > .g2-markdown-node-slot:first-child {
+  padding-top: 0;
+}
+
+.g2-markdown-divider {
+  margin: 0;
+  border: 0;
+  border-top: var(--p-hairline) solid var(--yunbao-markdown-border);
+}
+
+.g2-markdown-note {
+  margin: .6em 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.yunbao-chat-binary-notice {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--yunbao-chat-state-warning) 28%, transparent);
+  border-radius: var(--yunbao-g2-radius-lg);
+  background: var(--yunbao-chat-state-warning-soft);
+  color: var(--yunbao-chat-state-warning);
+}
+
+.g2-note-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* G2 Markstream-compatible dirty-tail lifecycle. Only the new suffix fades;
+   settled text and the assistant surface remain mounted and opaque. */
+.yunbao-stream-text-node {
+  display: inline;
+  font-weight: inherit;
+  vertical-align: baseline;
+}
+
+.yunbao-stream-text-delta {
+  animation-duration: var(--stream-update-fade-duration, 0.28s);
+  animation-timing-function: var(--stream-update-fade-ease, cubic-bezier(.33, 0, .67, 1));
+  animation-fill-mode: both;
+  will-change: opacity;
+}
+
+.yunbao-stream-text-delta--a {
+  animation-name: yunbao-stream-update-fade-a;
+}
+
+.yunbao-stream-text-delta--b {
+  animation-name: yunbao-stream-update-fade-b;
+}
+
+@keyframes yunbao-stream-update-fade-a {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes yunbao-stream-update-fade-b {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.yunbao-chat-image-container {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--yunbao-g2-radius-lg);
+  vertical-align: top;
+}
+
+.yunbao-chat-image-container[data-chat-image-state='loading'] {
+  width: min(100%, 320px);
+  min-height: 128px;
+  background: var(--yunbao-chat-surface-sunken);
+}
+
+.yunbao-chat-image {
+  display: block;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  height: auto;
+  border: 0;
+  background: var(--yunbao-g2-media-alpha-canvas);
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--yunbao-motion-emphasis, 280ms) var(--yunbao-ease-standard, ease);
+}
+
+.yunbao-chat-image.is-loaded,
+.yunbao-chat-image.is-failed {
+  opacity: 1;
+}
+
+.yunbao-chat-image-shimmer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  min-height: 128px;
+  background: linear-gradient(
+    90deg,
+    var(--yunbao-chat-surface-sunken),
+    color-mix(in srgb, var(--yunbao-chat-text-muted) 6%, transparent),
+    var(--yunbao-chat-surface-sunken)
+  );
+  background-size: 200% 100%;
+  animation: yunbao-chat-image-shimmer 1.5s ease-in-out infinite;
+}
+
+.yunbao-chat-image-error {
+  display: block;
+  padding: 8px;
+  color: var(--yunbao-chat-text-muted);
+  background: var(--yunbao-chat-surface-sunken);
+  font-size: var(--ui-font-size-sm);
+}
+
+@keyframes yunbao-chat-image-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yunbao-stream-text-delta,
+  .yunbao-chat-image-shimmer {
+    animation: none !important;
+  }
+}
+
+.yunbao-g2-popover {
+  border: 0.5px solid var(--yunbao-g2-line-strong);
+  border-radius: var(--yunbao-g2-radius-md);
+  background: var(--yunbao-g2-surface-raised);
+  box-shadow: var(--yunbao-g2-shadow-md);
+  color: var(--yunbao-g2-text);
+}
+
+.yunbao-chat-inline-error {
+  border: 1px solid color-mix(in srgb, var(--yunbao-chat-state-danger) 24%, transparent);
+  border-radius: var(--yunbao-g2-radius-lg);
+  background: var(--yunbao-chat-state-danger-soft);
+  color: var(--yunbao-chat-state-danger);
+}
+
+.g2-inline-note-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--yunbao-g2-text-muted);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.4 var(--yunbao-font-ui);
+  transition: color 160ms var(--yunbao-ease-out);
+}
+
+.g2-inline-note-action:hover {
+  color: var(--yunbao-g2-accent-hover);
+}
+
+.g2-inline-note-saved {
+  color: var(--yunbao-chat-state-success);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.4 var(--yunbao-font-ui);
+}
+
+.g2-note-artifact,
+.g2-docs-card {
+  margin: 12px 0;
+}
+
+.g2-docs-card {
+  margin-block: 8px;
+}
+
+.g2-note-artifact-header,
+.g2-docs-card-header {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: .5px solid var(--yunbao-g2-line);
+  user-select: none;
+}
+
+.g2-note-artifact-icon,
+.g2-docs-card-icon,
+.g2-docs-card-row-icon,
+.g2-docs-card-row-action {
+  flex: none;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.g2-note-artifact-identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.g2-note-artifact-title,
+.g2-docs-card-title,
+.g2-docs-card-row-copy {
+  overflow: hidden;
+  color: var(--yunbao-g2-text);
+  font: var(--yunbao-g2-weight-medium) var(--yunbao-product-text-control)/var(--yunbao-g2-leading-normal) var(--yunbao-font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-note-artifact-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.4 var(--yunbao-font-ui);
+}
+
+.g2-note-artifact-action {
+  flex: none;
+  margin-left: auto;
+}
+
+.g2-note-artifact-preview {
+  min-height: 220px;
+  max-height: min(68vh, 760px);
+  padding: 14px;
+  overflow-y: auto;
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-control)/1.6 var(--yunbao-font-ui);
+  user-select: text;
+}
+
+.g2-note-artifact-empty {
+  margin: 0;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.g2-note-artifact-warning,
+.g2-docs-card-warning {
+  padding: 10px 14px;
+  border-top: .5px solid var(--yunbao-chat-state-warning-line);
+  background: var(--yunbao-chat-state-warning-soft);
+  color: var(--yunbao-chat-state-warning);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.5 var(--yunbao-font-ui);
+}
+
+.g2-note-artifact-status,
+.g2-note-artifact-footer {
+  padding: 10px 14px;
+  border-top: .5px solid var(--yunbao-g2-line);
+}
+
+.g2-note-artifact-status {
+  color: var(--yunbao-chat-state-success);
+  font: var(--yunbao-g2-weight-medium) var(--yunbao-product-text-meta)/1.5 var(--yunbao-font-ui);
+}
+
+.g2-note-artifact-footer {
+  user-select: none;
+}
+
+.g2-note-artifact-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.g2-note-artifact-footer-copy {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--yunbao-g2-text-muted);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.4 var(--yunbao-font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-note-artifact-error {
+  margin: 8px 0 0;
+  color: var(--yunbao-chat-state-danger);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.4 var(--yunbao-font-ui);
+}
+
+.g2-docs-card-row {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: .5px solid var(--yunbao-g2-line);
+  text-align: left;
+  transition: background-color 160ms var(--yunbao-ease-out);
+}
+
+.g2-docs-card-row-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.g2-docs-card-row-action {
+  opacity: .6;
+}
+
+.g2-docs-card-row:last-child {
+  border-bottom: 0;
+}
+
+.g2-docs-card-row:hover {
+  background: var(--yunbao-chat-surface-sunken);
+}
+
+.g2-chat-feed-host {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  contain: layout;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--yunbao-chat-canvas);
+  font-family: var(--yunbao-font-ui);
+}
+
+/* The active transcript owns scrolling in its inner viewport. Do not let
+   WebKit focus reveal scroll the clipped shell and move the whole Dock. */
+.g2-chat-feed-host.is-active {
+  overflow: clip;
+}
+
+::highlight(kimi-transcript-search) {
+  background-color: var(--yunbao-g2-search-match);
+}
+
+::highlight(kimi-transcript-search-current) {
+  background-color: var(--yunbao-g2-search-current);
+}
+
+/* Active direct-dist TranscriptSearch. Search owns the full transcript
+   range pipeline (not a browser-find skin), and this is its only surface. */
+.tsearch {
+  position: absolute;
+  top: calc(48px + 12px);
+  right: 12px;
+  z-index: var(--yunbao-g2-z-sticky);
+  width: min(340px, calc(100% - 24px));
+  border: .5px solid var(--yunbao-g2-line);
+  border-radius: var(--yunbao-g2-radius-2xl);
+  background: var(--yunbao-g2-surface-raised);
+  box-shadow: var(--yunbao-g2-shadow-menu);
+  color: var(--yunbao-g2-text);
+  font-family: var(--yunbao-font-ui);
+  animation: kimi-card-in var(--yunbao-g2-duration-slow) var(--yunbao-ease-out);
+}
+
+.tsearch.mobile {
+  top: 12px;
+}
+
+.tsearch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: inherit;
+  border-color: var(--yunbao-g2-composer-focus-line);
+  border-radius: var(--yunbao-g2-radius-2xl);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--yunbao-g2-duration-slow) var(--yunbao-ease-standard);
+}
+
+.tsearch:focus-within::after {
+  opacity: 1;
+}
+
+.tsearch-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  min-height: 40px;
+}
+
+.tsearch-icon {
+  flex: none;
+  margin-left: 4px;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.tsearch-input {
+  height: 32px;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--yunbao-g2-text);
+  font-family: var(--yunbao-font-ui);
+  font-size: var(--ui-font-size);
+}
+
+.tsearch-input::placeholder {
+  color: var(--yunbao-g2-text-muted);
+}
+
+.tsearch-spin {
+  display: inline-flex;
+  flex: none;
+}
+
+.tsearch-sep {
+  width: .5px;
+  height: 16px;
+  flex: none;
+  background: var(--yunbao-g2-line);
+}
+
+.tsearch .tsearch-close {
+  border-radius: var(--yunbao-g2-radius-full);
+}
+
+.tsearch-foot-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--yunbao-g2-duration-slow) var(--yunbao-ease-out);
+}
+
+.tsearch-foot-wrap.open {
+  grid-template-rows: 1fr;
+}
+
+.tsearch-foot {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  padding: 0 8px;
+}
+
+.tsearch-foot-wrap.open .tsearch-foot {
+  padding: 4px 8px;
+  border-top: .5px solid var(--yunbao-g2-line);
+}
+
+.tsearch-foot.has-earlier {
+  flex-wrap: wrap;
+}
+
+.tsearch-count {
+  margin-left: auto;
+  padding-right: 4px;
+  color: var(--yunbao-g2-text-muted);
+  font-size: var(--ui-font-size-sm);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tsearch-rings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tsearch-ring {
+  position: absolute;
+  box-sizing: content-box;
+  border: 2px solid var(--yunbao-chat-state-warning);
+  border-radius: var(--yunbao-g2-radius-xs);
+  margin: -2px;
+  pointer-events: none;
+}
+
+.g2-chat-feed-host.is-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1fr);
+}
+
+.g2-chat-feed-host[data-task-home='true'] {
+  padding: 32px min(32px, 5%);
+  overflow-y: auto;
+}
+
+.g2-chat-feed-scroll {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-anchor: auto;
+  scrollbar-gutter: stable;
+  background: var(--yunbao-chat-canvas);
+  transition:
+    padding-left 280ms var(--yunbao-ease-standard),
+    padding-right 280ms var(--yunbao-ease-standard);
+}
+
+.g2-chat-feed-scroll.is-following {
+  overflow-anchor: none;
+}
+
+.g2-chat-feed-scroll.is-empty {
+  grid-row: 2;
+  min-height: auto;
+  flex: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
+.g2-chat-message-frame {
+  width: 100%;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.g2-message-segment {
+  width: 100%;
+  min-width: 0;
+}
+
+.g2-workspace-chrome-row {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+}
+
+.g2-workspace-chrome-row.is-chat {
+  margin-bottom: 24px;
+}
+
+/* Exact fixed G2 ConversationPane `.newmsg-pill`. The positioning host is
+   transparent; only this compact control paints a surface. */
+.g2-newmsg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: .5px solid var(--yunbao-g2-line);
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-surface);
+  box-shadow: var(--yunbao-g2-shadow-sm);
+  color: var(--yunbao-g2-text);
+  font-family: var(--yunbao-font-ui);
+  font-size: var(--yunbao-chat-text-meta);
+  font-weight: var(--yunbao-g2-weight-ui-strong);
+  line-height: 1.25;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 200ms ease, transform 200ms ease, background-color 160ms ease;
+}
+
+.g2-newmsg-pill:hover {
+  background: var(--yunbao-g2-surface-sunken);
+}
+
+.g2-newmsg-pill:active {
+  transform: translateY(1px);
+}
+
+.g2-newmsg-pill__icon {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 640px) {
+  .u-bub {
+    max-width: min(88%, calc(100vw - 52px));
+  }
+
+  .chat-reading-content,
+  .chat-reading-content pre,
+  .chat-reading-content table {
+    max-width: 100%;
+  }
+}
+
+/* Classic navigation keeps the fixed row metrics and icon slots. The active
+   destination shares the task record selection tint, distinct from a project. */
+.yunbao-g2-sidebar-shell {
+  --yunbao-sidebar-inset: 8px;
+  --yunbao-sidebar-content-start: 16px;
+  --yunbao-sidebar-gutter: 16px;
+  --yunbao-sidebar-gap: 8px;
+  position: relative;
+  z-index: var(--yunbao-g2-z-sticky);
+  display: flex;
+  width: var(--yunbao-sidebar-shell-width, 0px);
+  height: 100%;
+  min-width: 0;
+  flex-direction: row;
+  grid-column: 1;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  contain: layout paint;
+  overflow: hidden;
+  background: var(--yunbao-product-canvas);
+  color: var(--yunbao-g2-text-muted);
+  font-family: var(--yunbao-font-ui);
+  transition:
+    width 280ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 280ms;
+}
+
+.yunbao-g2-sidebar-shell.is-collapsed {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.yunbao-g2-sidebar-shell.no-anim,
+.yunbao-g2-sidebar-shell.no-anim .yunbao-g2-sidebar-content {
+  transition: none;
+}
+
+.yunbao-g2-sidebar-content {
+  display: flex;
+  width: var(--yunbao-sidebar-content-width, 270px);
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0;
+  box-sizing: border-box;
+  border-right: .5px solid var(--yunbao-g2-line);
+  background: var(--yunbao-product-canvas);
+  overflow: hidden;
+}
+
+.yunbao-g2-sidebar-chrome {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  box-sizing: border-box;
+}
+
+.yunbao-g2-sidebar-shell.is-macos .yunbao-g2-sidebar-chrome {
+  padding-left: 80px;
+  -webkit-app-region: drag;
+}
+
+.yunbao-g2-sidebar-shell.is-macos .yunbao-g2-sidebar-brand {
+  display: none;
+}
+
+.yunbao-g2-sidebar-chrome button {
+  -webkit-app-region: no-drag;
+}
+
+.yunbao-g2-sidebar-brand,
+.yunbao-g2-sidebar-chrome-tail {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.yunbao-g2-sidebar-brand-mark {
+  width: 32px;
+  height: 22px;
+  flex: none;
+  object-fit: contain;
+  transition: transform 180ms ease;
+}
+
+.yunbao-g2-sidebar-brand:hover .yunbao-g2-sidebar-brand-mark {
+  transform: scale(1.06);
+}
+
+.yunbao-g2-sidebar-brand-name {
+  overflow: hidden;
+  color: var(--yunbao-g2-text);
+  font: var(--yunbao-g2-weight-medium) 14px/22px var(--yunbao-font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yunbao-g2-sidebar-primary-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0;
+  margin: 0 var(--yunbao-sidebar-inset) 4px;
+}
+
+.yunbao-g2-sidebar-nav-row,
+.yunbao-g2-sidebar-row {
+  display: flex;
+  position: relative;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: var(--yunbao-sidebar-gap);
+  padding: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--yunbao-g2-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--yunbao-g2-text-muted);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-nav-primary-size)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+/* Every top-level destination uses the published Sidebar primary-action role. */
+.yunbao-g2-sidebar-nav-row {
+  color: var(--yunbao-g2-text);
+  font-weight: var(--yunbao-g2-weight-medium);
+}
+
+.yunbao-g2-sidebar-nav-row:hover,
+.yunbao-g2-sidebar-row:hover,
+.yunbao-g2-sidebar-group-row:hover {
+  color: var(--yunbao-g2-text);
+  background: var(--yunbao-g2-hover);
+}
+
+.yunbao-g2-sidebar-nav-row.is-active {
+  color: var(--yunbao-g2-text);
+  background: var(--yunbao-product-accent-soft);
+}
+
+.yunbao-g2-sidebar-nav-row.is-active > .yunbao-icon,
+.yunbao-g2-sidebar-nav-row.is-active .yunbao-g2-sidebar-nav-icon-slot {
+  color: var(--yunbao-product-accent-ink);
+}
+
+.yunbao-g2-sidebar-nav-row:focus-visible,
+.yunbao-g2-sidebar-row:focus-visible {
+  outline: 2px solid var(--yunbao-product-accent);
+  outline-offset: -2px;
+}
+
+.yunbao-g2-sidebar-row.is-active {
+  color: var(--yunbao-g2-text);
+  background: var(--yunbao-g2-selected);
+}
+
+.yunbao-g2-sidebar-nav-row > .yunbao-icon,
+.yunbao-g2-sidebar-nav-icon-slot {
+  flex: none;
+  color: inherit;
+}
+
+.yunbao-g2-sidebar-nav-icon-slot {
+  display: inline-flex;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.yunbao-g2-sidebar-nav-icon-slot .is-running {
+  color: var(--yunbao-g2-accent);
+}
+
+.yunbao-g2-sidebar-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yunbao-g2-sidebar-section {
+  display: flex;
+  min-height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 4px 8px;
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.yunbao-g2-sidebar-section-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--yunbao-product-muted);
+  font-weight: var(--yunbao-g2-weight-section-label);
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yunbao-g2-sidebar-section-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Active direct-dist session list view/sort popover. The shared G2Menu owns
+   surface, border, radius, shadow and item interaction states. */
+.g2-sidebar-view-menu {
+  position: fixed;
+  top: var(--g2-sidebar-view-menu-top);
+  left: var(--g2-sidebar-view-menu-left);
+  z-index: var(--yunbao-g2-z-dropdown);
+}
+
+.g2-sidebar-view-menu.is-flipped {
+  --menu-pop-shift: 2px;
+  transform-origin: bottom right;
+}
+
+.g2-sidebar-view-menu__label {
+  padding: 4px 8px 2px;
+  color: var(--yunbao-g2-text-faint);
+  font-size: var(--yunbao-product-text-meta);
+  line-height: var(--yunbao-g2-leading-tight);
+  user-select: none;
+}
+
+.g2-sidebar-view-menu__check {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.g2-sidebar-view-menu__trigger {
+  color: var(--yunbao-g2-text-faint);
+}
+
+.g2-sidebar-view-menu__trigger:hover,
+.g2-sidebar-view-menu__trigger[aria-expanded='true'] {
+  color: var(--yunbao-g2-text);
+}
+
+.yunbao-g2-sidebar-flat-list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* Active direct-dist SearchSessionsDialog. Sidebar global search and
+   ConversationPane transcript search intentionally remain separate owners. */
+.g2-sidebar-search-dialog__body {
+  overflow: hidden;
+}
+
+.g2-sidebar-search {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.g2-sidebar-search__field {
+  position: relative;
+  margin: 0 22px;
+  padding-bottom: 4px;
+}
+
+.g2-sidebar-search__field .ui-input {
+  width: 100%;
+  padding-right: 30px;
+}
+
+.g2-sidebar-search__clear {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  bottom: 4px;
+  display: flex;
+  width: 18px;
+  height: 18px;
+  margin-block: auto;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-hover);
+  color: var(--yunbao-g2-text-faint);
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity var(--yunbao-g2-duration-fast) var(--yunbao-ease-out),
+    visibility var(--yunbao-g2-duration-fast),
+    background var(--yunbao-g2-duration-fast) var(--yunbao-ease-out),
+    color var(--yunbao-g2-duration-fast) var(--yunbao-ease-out);
+}
+
+.g2-sidebar-search__clear.is-on {
+  visibility: visible;
+  opacity: 1;
+}
+
+.g2-sidebar-search__clear:hover {
+  background: var(--yunbao-g2-selected);
+  color: var(--yunbao-g2-text-muted);
+}
+
+.g2-sidebar-search__clear:focus-visible {
+  outline: none;
+  box-shadow: var(--yunbao-g2-focus-ring);
+}
+
+.g2-sidebar-search__list {
+  --g2-search-gutter: 16px;
+  --g2-search-gap: 8px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 8px;
+}
+
+.g2-sidebar-search__section {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 12px 4px;
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-section-label) var(--yunbao-product-text-meta)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.g2-sidebar-search__section-count {
+  font-weight: var(--yunbao-g2-weight-regular);
+}
+
+.g2-sidebar-search__section:first-child {
+  padding-top: 4px;
+}
+
+.g2-sidebar-search__section:not(:first-child) {
+  margin-top: 4px;
+  border-top: .5px solid var(--yunbao-g2-line);
+}
+
+.g2-sidebar-search__row {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--yunbao-g2-radius-md);
+  background: none;
+  color: var(--yunbao-g2-text);
+  cursor: pointer;
+  font-family: var(--yunbao-font-ui);
+  text-align: left;
+}
+
+.g2-sidebar-search__row:hover {
+  background: var(--yunbao-g2-hover);
+}
+
+.g2-sidebar-search__row.is-selected {
+  background: var(--yunbao-g2-selected);
+}
+
+.g2-sidebar-search__row.is-active .g2-sidebar-search__title {
+  color: var(--yunbao-g2-accent-hover);
+}
+
+.g2-sidebar-search__row.is-workspace {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--g2-search-gap);
+}
+
+.g2-sidebar-search__folder {
+  width: var(--g2-search-gutter);
+  flex: none;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.g2-sidebar-search__workspace-name {
+  max-width: 45%;
+  flex: none;
+  overflow: hidden;
+  color: var(--yunbao-g2-text);
+  font-size: var(--yunbao-product-text-control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-sidebar-search__workspace-path {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--yunbao-g2-text-faint);
+  font-size: var(--yunbao-product-text-meta);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-sidebar-search__line-primary,
+.g2-sidebar-search__line-secondary {
+  box-sizing: border-box;
+  width: 100%;
+  padding-left: calc(var(--g2-search-gutter) + var(--g2-search-gap));
+}
+
+.g2-sidebar-search__line-primary {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.g2-sidebar-search__title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--yunbao-g2-text);
+  font-size: var(--yunbao-product-text-control);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-sidebar-search__time {
+  flex: none;
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/var(--yunbao-g2-leading-tight) var(--yunbao-font-mono);
+}
+
+.g2-sidebar-search__line-secondary {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  color: var(--yunbao-g2-text-muted);
+  font-size: var(--yunbao-product-text-meta);
+}
+
+.g2-sidebar-search__meta-workspace {
+  max-width: 40%;
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-sidebar-search__meta-separator {
+  color: var(--yunbao-g2-text-faint);
+}
+
+.g2-sidebar-search__snippet {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.g2-sidebar-search__title mark,
+.g2-sidebar-search__workspace-name mark {
+  padding: 0 1px;
+  border-radius: var(--yunbao-g2-radius-xs);
+  background: var(--yunbao-g2-accent-soft);
+  color: inherit;
+  font-weight: var(--yunbao-g2-weight-semibold);
+}
+
+.g2-sidebar-search__line-secondary mark,
+.g2-sidebar-search__workspace-path mark {
+  padding: 0 1px;
+  border-radius: var(--yunbao-g2-radius-xs);
+  background: var(--yunbao-g2-accent-soft);
+  color: var(--yunbao-g2-text);
+  font-weight: var(--yunbao-g2-weight-medium);
+}
+
+.g2-sidebar-search__empty {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.g2-sidebar-search__footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-top: .5px solid var(--yunbao-g2-line);
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+}
+
+.g2-sidebar-search__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.g2-sidebar-search__footer-dot {
+  margin: 0 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g2-sidebar-search__clear {
+    transition: none;
+  }
+}
+
+.yunbao-g2-sidebar-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 var(--yunbao-sidebar-inset) 12px;
+}
+
+.yunbao-g2-sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.yunbao-g2-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.yunbao-g2-sidebar-scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--yunbao-g2-radius-full);
+  background: color-mix(in srgb, var(--yunbao-g2-text) 12%, transparent);
+}
+
+.yunbao-g2-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--yunbao-g2-text) 25%, transparent);
+}
+
+.yunbao-g2-sidebar-group,
+.yunbao-g2-sidebar-workspace {
+  position: relative;
+  margin: 0;
+}
+
+.yunbao-g2-sidebar-group.is-drag-over {
+  border-radius: var(--yunbao-g2-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--yunbao-g2-accent-border);
+  background: var(--yunbao-g2-accent-soft);
+}
+
+.yunbao-g2-sidebar-group-row {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  gap: var(--yunbao-sidebar-gap);
+  padding: 8px;
+  border: 0;
+  border-radius: var(--yunbao-g2-radius-sm);
+  background: transparent;
+  color: var(--yunbao-g2-text-muted);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-nav-primary-size)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.yunbao-g2-sidebar-icon-slot {
+  display: inline-flex;
+  width: var(--yunbao-sidebar-gutter);
+  height: var(--yunbao-sidebar-gutter);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.yunbao-g2-sidebar-group-title,
+.yunbao-g2-sidebar-workspace-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--yunbao-g2-text-muted);
+  font: var(--yunbao-g2-weight-medium) var(--yunbao-nav-primary-size)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yunbao-g2-sidebar-group-chevron {
+  flex: none;
+  color: var(--yunbao-g2-text-faint);
+  transition: transform 180ms ease;
+}
+
+.yunbao-g2-sidebar-group-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.yunbao-g2-sidebar-group-children,
+.yunbao-g2-sidebar-session-list {
+  margin: 0;
+  padding: 0;
+}
+
+.yunbao-g2-sidebar-workspace-row {
+  justify-content: space-between;
+}
+
+.yunbao-g2-sidebar-workspace-row.is-dragging {
+  opacity: 0.45;
+}
+
+.yunbao-g2-sidebar-workspace-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--yunbao-sidebar-gap);
+  text-align: left;
+  cursor: grab;
+}
+
+.yunbao-g2-sidebar-workspace-main:active {
+  cursor: grabbing;
+}
+
+.yunbao-g2-sidebar-session-row {
+  justify-content: space-between;
+  color: var(--yunbao-g2-text);
+  font-size: var(--yunbao-nav-primary-size);
+}
+
+.yunbao-g2-sidebar-session-row.is-active {
+  background: var(--yunbao-product-accent-soft);
+}
+
+.yunbao-g2-sidebar-session-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: var(--yunbao-sidebar-gap);
+}
+
+.yunbao-g2-sidebar-session-lead {
+  display: inline-flex;
+  width: var(--yunbao-sidebar-gutter);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.yunbao-g2-sidebar-session-running {
+  flex: none;
+  color: var(--yunbao-g2-accent);
+}
+
+.yunbao-g2-sidebar-session-awaiting { flex: none; color: var(--color-warning); }
+.yunbao-g2-sidebar-session-failed { flex: none; color: var(--color-danger); }
+
+.yunbao-g2-sidebar-session-pinned {
+  flex: none;
+  color: var(--yunbao-g2-text-muted);
+}
+
+.yunbao-g2-sidebar-session-title {
+  --sb-fade-l: 0px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: inherit;
+  font: var(--yunbao-g2-weight-session) var(--yunbao-nav-primary-size)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-overflow: clip;
+  mask-image: linear-gradient(to right, transparent, var(--color-text-strong) var(--sb-fade-l), var(--color-text-strong) calc(100% - 16px), transparent);
+  white-space: nowrap;
+}
+
+.yunbao-g2-sidebar-session-title-inner {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.yunbao-g2-sidebar-session-row:hover .yunbao-g2-sidebar-session-title.scrollable { --sb-fade-l: 10px; }
+.yunbao-g2-sidebar-session-row:hover .scrollable .yunbao-g2-sidebar-session-title-inner {
+  transform: translate(var(--sb-scroll-d, 0px));
+  transition-duration: var(--sb-scroll-dur, 0ms);
+  transition-timing-function: linear;
+  transition-delay: .3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yunbao-g2-sidebar-shell,
+  .yunbao-g2-sidebar-content,
+  .yunbao-g2-sidebar-nav-row,
+  .yunbao-g2-sidebar-row,
+  .yunbao-g2-sidebar-brand-mark {
+    transition: none;
+  }
+
+  .yunbao-g2-sidebar-session-row:hover .scrollable .yunbao-g2-sidebar-session-title-inner {
+    transform: none;
+    transition-delay: 0s;
+  }
+}
+
+.yunbao-g2-sidebar-session-count {
+  display: inline-flex;
+  height: 17px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-radius: var(--yunbao-g2-radius-sm);
+  background: var(--yunbao-g2-surface-sunken);
+  color: var(--yunbao-g2-text-muted);
+  font: var(--yunbao-g2-weight-medium) var(--yunbao-product-text-meta)/17px var(--yunbao-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.yunbao-g2-sidebar-session-time {
+  display: inline-flex;
+  min-width: 26px;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-timestamp) var(--yunbao-product-text-meta)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.yunbao-g2-sidebar-session-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-accent);
+}
+
+.yunbao-g2-sidebar-session-loading {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-line);
+}
+
+.yunbao-g2-sidebar-session-loading .session-row-loading-bar {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-accent);
+}
+
+.yunbao-g2-sidebar-rename {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--yunbao-g2-accent);
+  border-radius: var(--yunbao-g2-radius-sm);
+  outline: none;
+  background: var(--yunbao-g2-surface-raised);
+  color: var(--yunbao-g2-text);
+  font: var(--yunbao-g2-weight-session) var(--yunbao-nav-primary-size)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+}
+
+.yunbao-g2-sidebar-empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--yunbao-g2-text-faint);
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/1.6 var(--yunbao-font-ui);
+}
+
+.yunbao-g2-sidebar-empty.is-inline {
+  padding: 4px 8px 4px calc(8px + var(--yunbao-sidebar-gutter) + var(--yunbao-sidebar-gap));
+}
+
+.yunbao-g2-sidebar-reorder-slot {
+  position: relative;
+}
+
+.yunbao-g2-sidebar-drop-indicator {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 2px;
+  border-radius: var(--yunbao-g2-radius-full);
+  background: var(--yunbao-g2-accent);
+  pointer-events: none;
+}
+
+.yunbao-g2-sidebar-footer {
+  min-width: 0;
+  flex: none;
+  margin-top: auto;
+  padding: 8px var(--yunbao-sidebar-inset);
+  border-top: 1px solid var(--yunbao-g2-line);
+}
+
+.yunbao-g2-sidebar-footer-row {
+  display: flex;
+  min-width: 0;
+}
+
+.yunbao-g2-sidebar-footer .is-centered {
+  min-width: 0;
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+}
+
+.yunbao-g2-sidebar-settings-label {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: var(--yunbao-g2-weight-regular) var(--yunbao-product-text-meta)/var(--yunbao-g2-leading-tight) var(--yunbao-font-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yunbao-g2-sidebar-context-menu {
+  position: fixed;
+  top: var(--yunbao-sidebar-context-top, 0px);
+  left: var(--yunbao-sidebar-context-left, 0px);
+  z-index: var(--yunbao-g2-z-dropdown);
+}
+
+.yunbao-g2-sidebar-submenu-host {
+  position: static;
+}
+
+.yunbao-g2-sidebar-submenu-trigger {
+  justify-content: space-between;
+}
+
+.yunbao-g2-sidebar-submenu-label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.yunbao-g2-sidebar-submenu {
+  position: absolute;
+  z-index: var(--yunbao-g2-z-tooltip);
+  display: flex;
+  overflow-y: auto;
+}
+
+.yunbao-g2-sidebar-submenu .yunbao-icon {
+  color: var(--yunbao-g2-text-muted);
+}

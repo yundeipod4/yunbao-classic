@@ -1,0 +1,3 @@
+# A context line in a unified patch may consist of exactly one space.
+# Preserve the reviewed bytes when checking out on another platform.
+vendor/pragma/patches/*.patch -text whitespace=-blank-at-eol,-blank-at-eof

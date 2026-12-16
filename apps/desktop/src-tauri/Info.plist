@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 云宝定制：声明中文 app —— 否则 WebKit 系统编辑右键菜单(Look Up/Cut/Copy…)、
+	     系统弹窗按钮等全按英文渲染（用户 Image#68）。声明后跟随系统中文显示。 -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>zh_CN</string>
+	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>云宝工作台需要麦克风以支持语音输入（说话转文字）。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>云宝工作台使用语音识别把你说的话转成文字填入输入框。</string>
+</dict>
+</plist>

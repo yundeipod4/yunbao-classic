@@ -1,0 +1,23 @@
+name: 建议一项改进
+description: 说明希望改进的使用场景
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里的内容会公开。请移除密钥、用户目录、账号、配置和真实对话。敏感内容请走[私密报告](https://github.com/yundeipod4/yunbao-classic/security/advisories/new)。
+  - type: textarea
+    id: detail-1
+    attributes:
+      label: 使用场景
+      description: 你要完成什么工作，目前哪一步最费力？
+    validations:
+      required: true
+  - type: textarea
+    id: detail-2
+    attributes:
+      label: 希望的结果
+      description: 怎样判断问题已经解决？请说明无障碍、性能或权限方面的约束。
+    validations:
+      required: true

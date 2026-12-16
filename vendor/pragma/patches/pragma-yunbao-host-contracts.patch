@@ -1,0 +1,113 @@
+diff --git a/packages/interpreter/src/application/project-service.ts b/packages/interpreter/src/application/project-service.ts
+--- a/packages/interpreter/src/application/project-service.ts
++++ b/packages/interpreter/src/application/project-service.ts
+@@ -373,6 +373,7 @@
+     readonly runtimes?: RuntimeResolver | undefined;
+     readonly rootModelSelectionOverride?: PragmaCompileOptions["rootModelSelectionOverride"];
+     readonly rootExecutionOverride?: PragmaCompileOptions["rootExecutionOverride"];
++    readonly resolveExpertInstructions?: PragmaCompileOptions["resolveExpertInstructions"];
+     readonly resolveExternalInvocable?: PragmaCompileOptions["resolveExternalInvocable"];
+     readonly plugins?: PragmaPluginResolver | undefined;
+   }): Promise<CompiledResource<T>> {
+@@ -399,6 +400,7 @@
+           runtimes: input.runtimes,
+           rootModelSelectionOverride: input.rootModelSelectionOverride,
+           rootExecutionOverride: input.rootExecutionOverride,
++          resolveExpertInstructions: input.resolveExpertInstructions,
+           resolveExternalInvocable: input.resolveExternalInvocable,
+           plugins: input.plugins,
+           loggerProvider: this.options.loggerProvider,
+diff --git a/packages/interpreter/src/compiler/project-compile.ts b/packages/interpreter/src/compiler/project-compile.ts
+--- a/packages/interpreter/src/compiler/project-compile.ts
++++ b/packages/interpreter/src/compiler/project-compile.ts
+@@ -605,7 +605,7 @@
+     description: resource.metadata.description,
+     tags: resource.metadata.tags,
+     scope: resource.spec.scope,
+-    instructions: resource.spec.instructions,
++    instructions: host.resolveExpertInstructions?.(resource) ?? resource.spec.instructions,
+     workspace: host.workspace,
+     ...(permissionModeId === undefined ? {} : { permissionModeId }),
+     ...(host.pragmaHome === undefined ? {} : { pragmaHome: host.pragmaHome }),
+diff --git a/packages/interpreter/src/runtime/registries.ts b/packages/interpreter/src/runtime/registries.ts
+--- a/packages/interpreter/src/runtime/registries.ts
++++ b/packages/interpreter/src/runtime/registries.ts
+@@ -180,6 +180,9 @@
+   /** Stop-only definitions preserve recovery metadata and cannot be executed. */
+   readonly compilationPurpose?: "execute" | "stop" | undefined;
+   readonly workspace: string;
++  /** Task-accepted host guidance; undefined retains the original definition. */
++  readonly resolveExpertInstructions?:
++    ((resource: PragmaExpertResource) => string | undefined) | undefined;
+   readonly projectRoot?: string | undefined;
+   readonly environmentId?: string | undefined;
+   readonly runtimes?: RuntimeResolver | undefined;
+diff --git a/packages/shared/src/integration/contracts.schema.ts b/packages/shared/src/integration/contracts.schema.ts
+--- a/packages/shared/src/integration/contracts.schema.ts
++++ b/packages/shared/src/integration/contracts.schema.ts
+@@ -1,6 +1,6 @@
+ import { z } from "zod";
+ 
+-import { ExpertPromptAttachmentSchema } from "../expert-prompt.schema.ts";
++import { ExpertPromptAttachmentSchema, ExpertResponseMaxCharsSchema } from "../expert-prompt.schema.ts";
+ import { ExecutionStatusSchema } from "../execution/execution.schema.ts";
+ import {
+   HumanInteractionRequestSchema,
+@@ -136,6 +136,7 @@
+     turnId: z.string().min(1).optional(),
+     interactionId: InteractionIdSchema.optional(),
+     queueItemId: z.string().uuid().optional(),
++    invocationId: z.string().uuid().optional(),
+   })
+   .strict();
+ 
+@@ -154,6 +155,7 @@
+   .object({
+     prompt: z.string().min(1),
+     attachments: z.array(ExpertPromptAttachmentSchema).max(20).default([]),
++    responseMaxChars: ExpertResponseMaxCharsSchema.optional(),
+   })
+   .strict();
+ 
+@@ -196,6 +198,11 @@
+   })
+   .strict()
+   .superRefine((value, context) => {
++    if (value.target?.invocationId !== undefined && (value.kind !== "interrupt" || value.target.executionId === undefined
++      || value.target.turnId !== undefined || value.target.interactionId !== undefined || value.target.queueItemId !== undefined)) {
++      context.addIssue({ code: "custom", path: ["target"],
++        message: "Member interrupt requires exact executionId and invocationId targets." });
++    }
+     if (value.kind !== value.payload.kind) {
+       context.addIssue({
+         code: "custom",
+diff --git a/packages/shared/src/stream-event.schema.ts b/packages/shared/src/stream-event.schema.ts
+--- a/packages/shared/src/stream-event.schema.ts
++++ b/packages/shared/src/stream-event.schema.ts
+@@ -1,5 +1,9 @@
+ import { z } from "zod";
+-import { AgentMessageSchema, AgentMessageUsageWireSchema } from "./agent-message.schema.ts";
++import {
++  AgentMessageSchema,
++  AgentMessageUsageWireSchema,
++  AgentToolResultMessageSchema,
++} from "./agent-message.schema.ts";
+ import { RuntimeContextWindowUsageSchema } from "./runtime-context-window.schema.ts";
+ 
+ export const ExpertAgentStreamSchemaVersionSchema = z.literal("pragma.stream/v1");
+@@ -160,6 +164,7 @@
+     toolName: z.string().min(1),
+     kind: z.literal("tool").default("tool"),
+     outputPreview: z.unknown().optional(),
++    result: AgentToolResultMessageSchema.optional(),
+   }),
+ });
+ 
+@@ -170,6 +175,7 @@
+     toolName: z.string().min(1),
+     kind: z.literal("tool").default("tool"),
+     message: z.string().min(1),
++    result: AgentToolResultMessageSchema.optional(),
+   }),
+ });
+ 

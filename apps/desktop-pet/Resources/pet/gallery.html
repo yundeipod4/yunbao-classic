@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>云宝动作图鉴</title>
+<link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span id="portrait" aria-hidden="true"></span>
+    <h1 id="title">云宝动作图鉴</h1>
+    <span id="count"></span>
+  </div>
+  <nav>
+    <a id="notchLink" href="#island" hidden>看灵动岛</a>
+    <button id="theme" type="button">深色背景</button>
+    <button id="lang" type="button" lang="en">English</button>
+  </nav>
+</header>
+<main>
+  <aside id="hero">
+    <div id="canvas">
+      <span id="position"></span>
+      <button id="size" type="button" aria-pressed="false"></button>
+      <div id="showcase"></div>
+      <div class="playback">
+        <button id="prev" type="button">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l-5 5 5 5"/></svg>
+        </button>
+        <button id="motion" type="button">暂停动效</button>
+        <button id="next" type="button">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l5 5-5 5"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="about">
+      <div class="heading"><h2 id="name" aria-live="polite"></h2><span id="tag"></span></div>
+      <p id="description"></p>
+      <div class="tools">
+        <button id="tour" type="button" aria-pressed="false"></button>
+        <button id="restart" type="button"></button>
+      </div>
+    </div>
+  </aside>
+  <section id="browse">
+    <div id="filters" role="group"></div>
+    <div id="wall"></div>
+    <p id="help"></p>
+  </section>
+</main>
+<footer id="island" hidden>
+  <h2 id="islandTitle"></h2>
+  <p id="islandNote"></p>
+  <img alt="" id="islandImage">
+</footer>
+<script src="js/yunbao-pet-data.js"></script>
+<script src="js/pixelbao.js"></script>
+<script src="js/gallery-catalog.js"></script>
+<script src="js/gallery.js"></script>
+</body>
+</html>

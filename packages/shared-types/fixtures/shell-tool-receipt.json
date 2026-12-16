@@ -1,0 +1,12 @@
+{
+  "id": "shell-success",
+  "kind": "execute",
+  "tool": "run_terminal_cmd",
+  "status": "completed",
+  "title": "Run printf evidence",
+  "detail": "exit_code=0\nevidence",
+  "name": "clutch-tools__run_terminal_cmd",
+  "arguments": { "command": "printf evidence" },
+  "step_index": 0,
+  "result": { "status": "complete", "characters": 20, "retainedCharacters": 20 }
+}

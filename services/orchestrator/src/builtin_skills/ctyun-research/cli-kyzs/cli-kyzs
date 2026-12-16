@@ -1,0 +1,19 @@
+#!/bin/bash
+# Use the selected environment; do not install packages or write caches.
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -n "${CTYUN_PYTHON:-}" ]]; then
+  PYTHON="$CTYUN_PYTHON"
+  if [[ ! -x "$PYTHON" ]]; then
+    echo "CTYUN_PYTHON 不可执行；请指定现有 Python 解释器的完整路径" >&2
+    exit 1
+  fi
+else
+  PYTHON="$(command -v python3 || true)"
+  if [[ -z "$PYTHON" ]]; then
+    echo "缺少 Python；请用 CTYUN_PYTHON 指定现有环境，未自动安装" >&2
+    exit 1
+  fi
+fi
+export PYTHONDONTWRITEBYTECODE=1
+exec "$PYTHON" "$SCRIPT_DIR/main.py" "$@"

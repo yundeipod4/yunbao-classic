@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getAgentCapabilityTier,
+  settingsTabForAgentType,
+} from './agentCapabilityTiers';
+
+describe('agentCapabilityTiers', () => {
+  it('classifies clutch as full', () => {
+    expect(getAgentCapabilityTier('clutch')).toBe('full');
+  });
+
+  it('classifies claude, opencode, and mimo as readOnlyScan', () => {
+    expect(getAgentCapabilityTier('claude-cli')).toBe('readOnlyScan');
+    expect(getAgentCapabilityTier('opencode-cli')).toBe('readOnlyScan');
+    expect(getAgentCapabilityTier('mimo-cli')).toBe('readOnlyScan');
+  });
+
+  it('classifies other routed CLIs as routedCli', () => {
+    expect(getAgentCapabilityTier('codex-cli')).toBe('routedCli');
+    expect(getAgentCapabilityTier('ollama-cli')).toBe('routedCli');
+    expect(getAgentCapabilityTier('zcode-cli')).toBe('routedCli');
+  });
+
+  it('maps settings tabs for in-scope agents', () => {
+    expect(settingsTabForAgentType('clutch')).toBe('clutch');
+    expect(settingsTabForAgentType('claude-cli')).toBe('claude-cli');
+    expect(settingsTabForAgentType('opencode-cli')).toBe('opencode-cli');
+    expect(settingsTabForAgentType('mimo-cli')).toBe('mimo-cli');
+    expect(settingsTabForAgentType('codex-cli')).toBeNull();
+  });
+});

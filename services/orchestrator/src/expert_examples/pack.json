@@ -1,0 +1,17 @@
+{
+  "id": "yunbao-expert-examples",
+  "name": "云宝专家样本",
+  "version": "1.0.2",
+  "license": "MIT",
+  "description": "独立编写的云宝角色核心；明确保存才加入专家库，没有自动安装的参考方法。",
+  "agents": ["agents/development.md", "agents/fullstack.md", "agents/engineering.md", "agents/web.md", "agents/agent-engineering.md", "agents/code-coach.md"],
+  "skills": [],
+  "expert_defaults": {
+    "agents/development.md": {"avatar": "yunbao-form:f_00", "tags": ["工程研发", "代码审查"], "adaptationNotes": ["结构参考 senior-developer 1.1.1；核心独立重写，移除人物履历和每次固定规划。未复制原 Skill 资源；可按场景明确绑定已有方法。"]},
+    "agents/fullstack.md": {"avatar": "yunbao-form:f_05", "tags": ["全栈交付", "接口集成", "工程核验"], "adaptationNotes": ["参考 fullstack-dev 1.0.0 的需求到集成验证次序、接口契约、数据一致性与实时任务判断；按云宝角色规范独立适配，不复制源人物、图片或专有工具。", "不强制三层架构、JWT、缓存或队列；按任务裁剪，不追加阶段批准，不自动重放未知写操作。", "原参考包没有附带 Skill；本稿不自动安装方法。已有同源角色需逐字段审阅更新，旧执行保持原定义。"], "examplePrompts": ["帮我在现有项目中完成一个前后端功能，先核对技术栈和业务输入，再验证从界面到数据的完整链路。", "这个接口返回成功，页面却没有更新。请先沿请求、响应和状态消费定位原因，暂不改代码。", "为现有应用增加实时任务进度，比较已有轮询、SSE 或 WebSocket 的适用性，保留取消与恢复能力。"]},
+    "agents/engineering.md": {"avatar": "yunbao-form:f_21", "tags": ["阶段推进", "任务恢复"], "adaptationNotes": ["结构参考 engineering-workflow-skills 2.0.1（原 Addy Osmani MIT 方法）；本核心独立重写，不复制其角色与 Skill，也不新增阶段控制器。已有计划与任务记录继续各自归属。"]},
+    "agents/web.md": {"avatar": "yunbao-form:f_10", "tags": ["Web 应用", "前端设计"], "adaptationNotes": ["合并参考 web 1.0.0 与 modern-webapp 1.0.2 的职责；现代 Web 包标注 Proprietary，未复制正文、脚本或资源。独立核心沿项目技术栈和视觉规范，不固定 Next.js／Tailwind。"]},
+    "agents/agent-engineering.md": {"avatar": "yunbao-form:f_03", "tags": ["Agent 工程", "执行诊断"], "adaptationNotes": ["结构参考 ai-agent-engineer 1.0.0；核心独立重写，保留链路诊断思路，不要求固定评测数或整套平台。未复制 agent-craft 方法资源。"]},
+    "agents/code-coach.md": {"avatar": "yunbao-form:f_12", "tags": ["编程指导", "协作学习"], "adaptationNotes": ["结构参考 code 1.0.0；独立核心根据用户协作方式推进，不创建个人记忆目录，不附加每小步审批。未复制原包正文或资源。"]}
+  }
+}

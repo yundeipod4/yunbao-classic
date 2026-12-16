@@ -1,0 +1,315 @@
+{
+  "run_id": "run-diagnostic",
+  "source_range": {
+    "captured_at": "2026-09-09T00:00:00Z",
+    "first_message_id": "m-skill",
+    "last_message_id": "m-unknown",
+    "coverage": "partial",
+    "limitations": [
+      "压缩归档尚未读取，本次仅包含当前保留消息",
+      "当前回答尚未封存为可定位消息；保留可关联工具，不编造正文出处",
+      "部分来源有保留或计量限制，详见对应来源说明"
+    ],
+    "compactions": [
+      {
+        "key": { "kind": "message", "run_id": "run-diagnostic", "message_id": "m-compact" },
+        "time": null,
+        "turn_id": null
+      }
+    ]
+  },
+  "sources": [
+    {
+      "key": {
+        "kind": "message",
+        "run_id": "run-diagnostic",
+        "message_id": "m-skill"
+      },
+      "text": "核查 Skill\nskill: id: skill-a\nname: skill-a\nsource: user-slash",
+      "data": {
+        "agent": "User",
+        "filesChanged": [],
+        "legacy_evidence": {
+          "skill": {
+            "id": "skill-a",
+            "name": "skill-a",
+            "source": "user-slash"
+          }
+        }
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "message",
+        "run_id": "run-diagnostic",
+        "message_id": "m-failed"
+      },
+      "text": "",
+      "data": {
+        "agent": "Assistant",
+        "time": "14:00",
+        "turnId": "turn-a",
+        "filesChanged": [],
+        "legacy_evidence": {}
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "block",
+        "run_id": "run-diagnostic",
+        "message_id": "m-failed",
+        "block_id": "block:0"
+      },
+      "text": "kind: tool\nlifecycle: failed\ntoolStepId: same-id\nturnId: turn-a\ntool: id: same-id\ntool: read_skill\nstatus: failed\narguments: key: skill-a\ndetail: not found",
+      "data": {
+        "kind": "tool",
+        "lifecycle": "failed",
+        "toolStepId": "same-id",
+        "turnId": "turn-a",
+        "tool": {
+          "id": "same-id",
+          "tool": "read_skill",
+          "status": "failed",
+          "arguments": {
+            "key": "skill-a"
+          },
+          "detail": "not found"
+        }
+      },
+      "limitations": [
+        "原工具 detail 保存结果预览，不能据此声称完整原始输出已保留"
+      ]
+    },
+    {
+      "key": {
+        "kind": "block",
+        "run_id": "run-diagnostic",
+        "message_id": "m-failed",
+        "block_id": "block:1"
+      },
+      "text": "kind: tool\nlifecycle: sealed\ntoolStepId: todo\nturnId: turn-a\ntool: id: todo\ntool: todo_write\nstatus: completed",
+      "data": {
+        "kind": "tool",
+        "lifecycle": "sealed",
+        "toolStepId": "todo",
+        "turnId": "turn-a",
+        "tool": {
+          "id": "todo",
+          "tool": "todo_write",
+          "status": "completed"
+        }
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "tool",
+        "run_id": "run-diagnostic",
+        "turn_id": "turn-a",
+        "tool_id": "same-id"
+      },
+      "text": "id: same-id\ntool: read_skill\nstatus: failed\narguments: key: skill-a\ndetail: not found",
+      "data": {
+        "id": "same-id",
+        "tool": "read_skill",
+        "status": "failed",
+        "arguments": {
+          "key": "skill-a"
+        },
+        "detail": "not found"
+      },
+      "limitations": [
+        "原工具 detail 保存结果预览，不能据此声称完整原始输出已保留"
+      ]
+    },
+    {
+      "key": {
+        "kind": "tool",
+        "run_id": "run-diagnostic",
+        "turn_id": "turn-a",
+        "tool_id": "todo"
+      },
+      "text": "id: todo\ntool: todo_write\nstatus: completed",
+      "data": {
+        "id": "todo",
+        "tool": "todo_write",
+        "status": "completed"
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "message",
+        "run_id": "run-diagnostic",
+        "message_id": "m-compact"
+      },
+      "text": "上下文压缩\nkind: compaction_summary\ntrigger: auto\ntokensBefore: 900\ntokensAfter: 400",
+      "data": {
+        "agent": "System",
+        "metadata": {
+          "origin": {
+            "kind": "compaction_summary",
+            "trigger": "auto",
+            "tokensBefore": 900,
+            "tokensAfter": 400
+          }
+        }
+      },
+      "limitations": [
+        "压缩前后用量来自原会话估算，不是逐请求实测 token"
+      ]
+    },
+    {
+      "key": {
+        "kind": "message",
+        "run_id": "run-diagnostic",
+        "message_id": "m-read"
+      },
+      "text": "",
+      "data": {
+        "agent": "Assistant",
+        "turnId": "turn-b",
+        "filesChanged": [],
+        "legacy_evidence": {}
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "block",
+        "run_id": "run-diagnostic",
+        "message_id": "m-read",
+        "block_id": "block:0"
+      },
+      "text": "kind: tool\nlifecycle: sealed\ntoolStepId: same-id\nturnId: turn-b\ntool: id: same-id\ntool: grep\nstatus: completed\narguments: pattern: absent\ndetail: no matches",
+      "data": {
+        "kind": "tool",
+        "lifecycle": "sealed",
+        "toolStepId": "same-id",
+        "turnId": "turn-b",
+        "tool": {
+          "id": "same-id",
+          "tool": "grep",
+          "status": "completed",
+          "arguments": {
+            "pattern": "absent"
+          },
+          "detail": "no matches"
+        }
+      },
+      "limitations": [
+        "原工具 detail 保存结果预览，不能据此声称完整原始输出已保留"
+      ]
+    },
+    {
+      "key": {
+        "kind": "tool",
+        "run_id": "run-diagnostic",
+        "turn_id": "turn-b",
+        "tool_id": "same-id"
+      },
+      "text": "id: same-id\ntool: grep\nstatus: completed\narguments: pattern: absent\ndetail: no matches",
+      "data": {
+        "id": "same-id",
+        "tool": "grep",
+        "status": "completed",
+        "arguments": {
+          "pattern": "absent"
+        },
+        "detail": "no matches"
+      },
+      "limitations": [
+        "原工具 detail 保存结果预览，不能据此声称完整原始输出已保留"
+      ]
+    },
+    {
+      "key": {
+        "kind": "message",
+        "run_id": "run-diagnostic",
+        "message_id": "m-legacy"
+      },
+      "text": "tools: id: legacy-tool\ntool: Bash\nstatus: cancelled",
+      "data": {
+        "agent": "Assistant",
+        "filesChanged": [],
+        "legacy_evidence": {
+          "tools": [
+            {
+              "id": "legacy-tool",
+              "tool": "Bash",
+              "status": "cancelled"
+            }
+          ]
+        }
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "message",
+        "run_id": "run-diagnostic",
+        "message_id": "m-unknown"
+      },
+      "text": "",
+      "data": {
+        "agent": "Assistant",
+        "turnId": "turn-c",
+        "filesChanged": [],
+        "legacy_evidence": {}
+      },
+      "limitations": []
+    },
+    {
+      "key": {
+        "kind": "block",
+        "run_id": "run-diagnostic",
+        "message_id": "m-unknown",
+        "block_id": "block:0"
+      },
+      "text": "kind: tool\nlifecycle: sealed\ntoolStepId: missing-result\nturnId: turn-c",
+      "data": {
+        "kind": "tool",
+        "lifecycle": "sealed",
+        "toolStepId": "missing-result",
+        "turnId": "turn-c"
+      },
+      "limitations": [
+        "未保留此工具块的调用／结果数据，不能由卡片收尾推定成功"
+      ]
+    },
+    {
+      "key": {
+        "kind": "tool",
+        "run_id": "run-diagnostic",
+        "turn_id": "turn-live",
+        "tool_id": "tool-live"
+      },
+      "text": "id: tool-live\ntool: Bash\nstatus: awaiting",
+      "data": {
+        "id": "tool-live",
+        "tool": "Bash",
+        "status": "awaiting"
+      },
+      "limitations": []
+    }
+  ],
+  "tool_statistics": {
+    "total": 6,
+    "completed": 2,
+    "failed": 1,
+    "cancelled": 1,
+    "awaiting": 1,
+    "running": 0,
+    "rejected": 0,
+    "unknown": 1,
+    "failure_rate": 0.3333333333333333
+  },
+  "availability": {
+    "tool_duration": "unavailable",
+    "request_usage": "unavailable",
+    "context_composition": "unavailable",
+    "skill_usage": "explicit_only"
+  }
+}

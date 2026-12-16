@@ -1,0 +1,44 @@
+# macOS
+.DS_Store
+._*
+
+# Swift / SwiftPM
+.build/
+.swiftpm/
+
+# Xcode 用户级 / 自动生成
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# 构建产物由仓库根目录的 scripts/build-embedded-pet.sh 生成。
+HermesPet.app/
+云宝.app/
+*.app/
+dist/
+
+# Only a legacy standalone build needs these local inputs. Classic uses its host.
+Vendor/opencode/*/darwin-arm64/opencode
+Vendor/opencode/*/darwin-arm64/opencode.gz
+.opencode-cache/
+
+# 备份与中间快照（保留本地，不提交）
+*.bak
+*.original
+
+# 个人 / 工具配置
+.claude/
+.cursor/
+.vscode/
+.idea/
+
+# 日志 / 临时
+*.log
+*.tmp
+
+# SwiftPM 根级构建产物(本地,不入库)
+arm64-apple-macosx/
+build.db
+*.db
+workspace-state.json
+scratchpad/

@@ -1,0 +1,53 @@
+HermesPet
+Copyright 2024-2026 Basion Wang (basionwang@gmail.com)
+GitHub: https://github.com/basionwang-bot
+
+This product includes software developed by Basion Wang.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+============================================================
+
+ATTRIBUTION REQUIREMENTS (Apache 2.0 Section 4)
+============================================================
+
+If you redistribute this software, in whole or in part, you MUST:
+
+1. Retain this NOTICE file in all copies or substantial portions.
+2. Include the original LICENSE file.
+3. Clearly state any modifications you made.
+4. You may NOT use the name "HermesPet", the HermesPet logo, or
+   the author's name to endorse or promote products derived from
+   this software without specific prior written permission.
+
+TRADEMARK NOTICE:
+"HermesPet" and the HermesPet cat logo are trademarks of Basion Wang.
+Use of these marks requires explicit written permission from the author.
+
+============================================================
+
+OFFICIAL CHANNELS
+============================================================
+
+Official Website:   https://hermespet.cc
+Official GitHub:    https://github.com/basionwang-bot/HermesPet
+Official Releases:  https://github.com/basionwang-bot/HermesPet/releases
+Author Email:       basionwang@gmail.com
+
+Any distribution outside these channels is UNOFFICIAL and may
+contain modifications not approved by the original author.
+
+Yunbao Classic is an independently modified distribution. Its maintainers
+adapted the desktop companion, activity cards, movement, settings, input
+routing, storage and packaging for the Yunbao workstation. It is not an
+official HermesPet release. Original marks remain with their owners.

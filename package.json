@@ -1,0 +1,30 @@
+{
+  "name": "yunbao-workstation",
+  "private": true,
+  "version": "0.2.8",
+  "scripts": {
+    "dev": "pnpm --filter @yunbao/workstation-desktop dev",
+    "build": "pnpm --filter @yunbao/workstation-desktop build",
+    "preview": "pnpm --filter @yunbao/workstation-desktop preview",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm --filter @yunbao/workstation-desktop clean",
+    "test": "pnpm --filter @yunbao/workstation-desktop test",
+    "tauri:dev": "node scripts/run-tauri-dev.mjs",
+    "tauri:dev:sh": "bash scripts/tauri-dev.sh",
+    "tauri:build": "corepack pnpm --filter @yunbao/workstation-desktop tauri build",
+    "prepare": "husky"
+  },
+  "engines": {
+    "node": ">=22 <23",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "pnpm": {
+    "overrides": {
+      "protobufjs": "7.6.5"
+    }
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}
