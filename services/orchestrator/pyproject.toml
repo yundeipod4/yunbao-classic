@@ -4,7 +4,7 @@ version = "0.2.8"
 description = "Yunbao Workstation Python sidecar — FastAPI + LangGraph orchestration service"
 requires-python = ">=3.11"
 dependencies = [
-    "httpx==0.28.1",
+    "httpx==0.29.0",
     "fastapi>=0.115.0",
     "imageio>=2.34.0",
     "imageio-ffmpeg>=0.5.0",
