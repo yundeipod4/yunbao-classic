@@ -21,7 +21,7 @@
     "@codemirror/language": "^6.12.4",
     "@codemirror/search": "^6.5.11",
     "@codemirror/state": "^6.7.1",
-    "@codemirror/view": "^6.43.6",
+    "@codemirror/view": "^6.44.3",
     "@google/genai": "^2.10.0",
     "@lezer/highlight": "^1.2.3",
     "@tailwindcss/vite": "^4.3.2",
