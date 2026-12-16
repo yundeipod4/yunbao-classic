@@ -1,9 +1,8 @@
 """Exercise the actual worker bridges with synthetic producers, never live tasks."""
 
 import asyncio
-import threading
 import json
-import time
+import threading
 
 import pytest
 
@@ -13,14 +12,31 @@ from src.mcp_react import McpRunOutcome
 from src.state import initial_state
 
 
+@pytest.fixture
+def watch_warning(monkeypatch):
+    """Signal after the real log call, even when the event loop is blocked."""
+    from src import chat_lifecycle_delivery
+
+    written = threading.Event()
+    log = chat_lifecycle_delivery.log_delivery_diagnostic
+
+    def observe(message, **fields):
+        log(message, **fields)
+        if message == "turn_no_progress":
+            written.set()
+
+    monkeypatch.setattr(chat_lifecycle_delivery, "log_delivery_diagnostic", observe)
+    return written
+
+
 @pytest.mark.asyncio
-async def test_delivery_watch_records_blocked_consumer_without_stopping_it(caplog):
+async def test_delivery_watch_records_blocked_consumer_without_stopping_it(caplog, watch_warning):
     from src.chat_lifecycle_delivery import LifecycleDelivery
 
     async def emit(_kind, _payload):
         # Deliberately block this event loop like synchronous disk I/O. An
         # asyncio timer cannot diagnose this interval; the producer still exits.
-        time.sleep(0.12)
+        assert watch_warning.wait(timeout=3), "No diagnostic while the event loop was blocked"
 
     bridge = LifecycleDelivery(loop=asyncio.get_running_loop(), emit=emit,
         check_cancelled=lambda:None, run_id="watch-run", turn_id="turn-one", warn_after=0.03)
@@ -41,24 +57,35 @@ async def test_delivery_watch_records_blocked_consumer_without_stopping_it(caplo
 
 
 @pytest.mark.asyncio
-async def test_delivery_watch_warns_once_per_silent_period_and_stops_on_abort(caplog):
+async def test_delivery_watch_warns_once_per_silent_period_and_stops_on_abort(caplog, watch_warning):
     from src.chat_lifecycle_delivery import LifecycleDelivery
 
-    async def emit(_kind,_payload): pass
+    async def emit(_kind, _payload):
+        pass
 
-    bridge=LifecycleDelivery(loop=asyncio.get_running_loop(),emit=emit,
-        check_cancelled=lambda:None,run_id="watch-idle",turn_id="turn-two",warn_after=0.02)
-    await asyncio.sleep(0.07)
-    assert len(caplog.records)==1
-    bridge.submit("chat_delivery_phase","model")
-    await asyncio.sleep(0.07)
-    assert len(caplog.records)==2
-    assert json.loads(caplog.records[-1].message)["phase"]=="model"
-    await bridge.abort()
+    warn_after = 0.02
+    bridge = LifecycleDelivery(
+        loop=asyncio.get_running_loop(), emit=emit, check_cancelled=lambda: None,
+        run_id="watch-idle", turn_id="turn-two", warn_after=warn_after,
+    )
+
+    async def expect_one_warning():
+        assert await asyncio.to_thread(watch_warning.wait, timeout=3)
+        watch_warning.clear()
+        # A second full timeout without progress must not repeat the warning.
+        assert not await asyncio.to_thread(watch_warning.wait, timeout=2 * warn_after)
+
+    try:
+        await expect_one_warning()
+        bridge.submit("chat_delivery_phase", "model")
+        await expect_one_warning()
+    finally:
+        await bridge.abort()
     bridge._watch_thread.join(timeout=1)
     assert not bridge._watch_thread.is_alive()
-    await asyncio.sleep(0.04)
-    assert len(caplog.records)==2
+    assert not watch_warning.is_set()
+    phases = [json.loads(r.message)["phase"] for r in caplog.records if r.name == "yunbao.lifecycle"]
+    assert phases == ["executing", "model"]
 
 
 @pytest.mark.asyncio
